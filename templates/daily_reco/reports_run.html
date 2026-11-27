@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block page_title %}Report Runs{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ base }}/static/reports.css">
+{% endblock %}
+
+{% block content %}
+
+<div class="reports-header">
+  <div>
+    <span class="reports-title">Report runs</span>
+    <span class="reports-sub">Last {{ retention_days }} days &middot; newest first</span>
+  </div>
+  <a href="{{ base }}/daily-reco" class="reports-link">&larr; Back to Reports</a>
+</div>
+
+{% if run_views %}
+<div class="reports-run-list">
+  {% for rv in run_views %}
+  {% set run = rv.run %}
+  <details class="reports-run-card panel" data-run-id="{{ run.run_id }}"
+            {% if run.run_id == selected_run_id or run.status == 'running' %}open{% endif %}>
+    <summary class="reports-run-summary">
+      <span class="reports-run-dot reports-run-dot--{{ run.status }}"></span>
+      <span class="reports-run-summary-type">{{ run.run_type }}</span>
+      <span class="reports-run-summary-time">{{ rv.started_display }}</span>
+      <span class="reports-run-summary-by">{{ rv.started_by or "--" }}</span>
+      <span class="reports-badge reports-badge--{{ run.status }}">{{ run.status }}</span>
+      {% if rv.files %}<span class="reports-run-summary-files">{{ rv.files | length }} file{{ 's' if rv.files | length != 1 }}</span>{% endif %}
+    </summary>
+
+    <div class="reports-run-card-body">
+      <div class="reports-meta">
+        <div><span class="reports-meta-k">Started</span> {{ rv.started_display }}</div>
+        <div><span class="reports-meta-k">Finished</span> <span class="run-finished">{{ rv.finished_display }}</span></div>
+        <div><span class="reports-meta-k">Started by</span> {{ rv.started_by or "--" }}</div>
+        {% if run.status == 'running' %}
+        <div><button class="reports-danger-link run-cancel-btn">Cancel run</button></div>
+        {% endif %}
+      </div>
+      {% if run.error %}
+      <div class="reports-error run-error">{{ run.error }}</div>
+      {% endif %}
+
+      <h3 class="reports-run-subhead">Produced workbooks</h3>
+      {% if rv.files %}
+      <table class="results-table reports-table">
+        <thead><tr><th>Kind</th><th>File</th><th>Rows</th><th>Size</th><th></th></tr></thead>
+        <tbody>
+          {% for f in rv.files %}
+          <tr>
+            <td class="reports-type">{{ f.kind }}</td>
+            <td>{{ f.filename }}</td>
+            <td>{{ f.row_count if f.row_count is not none else '--' }}</td>
+            <td>{{ f.size_kb }} KB</td>
+            <td><a href="{{ base }}/daily-reco/files/{{ f.id }}/download" class="reports-link">Download</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="reports-empty">
+        {% if run.status == 'running' %}Run in progress -- files will appear here when it finishes.
+        {% else %}No workbooks were stored for this run.{% endif %}
+      </p>
+      {% endif %}
+
+      <h3 class="reports-run-subhead">Log</h3>
+      <pre class="reports-log run-log">{{ run.log_text or (run.status == 'running' and '(no output yet)') or '(log cleared -- older than the retention window)' }}</pre>
+    </div>
+  </details>
+  {% endfor %}
+</div>
+{% else %}
+<p class="reports-empty">No runs in the last {{ retention_days }} days.</p>
+{% endif %}
+
+<p class="reports-retention-note">
+  Run logs are kept for {{ retention_days }} days; older logs are cleared automatically on the next
+  triggered run (the run record and its produced workbooks are kept indefinitely).
+</p>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var cards = document.querySelectorAll('.reports-run-card[data-run-id]');
+  cards.forEach(function (card) {
+    var runId = card.getAttribute('data-run-id');
+    var badge = card.querySelector('.reports-badge');
+    if (!badge || badge.textContent.trim() !== 'running') return;
+
+    var logEl = card.querySelector('.run-log');
+    var finishedEl = card.querySelector('.run-finished');
+    var cancelBtn = card.querySelector('.run-cancel-btn');
+    var cancelling = false;
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener('click', function () {
+        if (cancelling) return;
+        cancelling = true;
+        cancelBtn.disabled = true;
+        cancelBtn.textContent = 'Cancelling...';
+        fetch('{{ base }}/daily-reco/runs/' + runId + '/cancel', { method: 'POST' })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+          .then(function (res) {
+            if (res.ok) return;  // success -- the poller below will finish it off
+            // 404/409: nothing was actually cancelled (already finished, or between
+            // subprocess steps right now) -- surface it and let the user retry.
+            cancelling = false;
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = (res.j && res.j.detail) || 'Cancel failed -- retry?';
+            setTimeout(function () {
+              if (!cancelling) cancelBtn.textContent = 'Cancel run';
+            }, 3000);
+          })
+          .catch(function () {
+            cancelling = false;
+            cancelBtn.disabled = false;
+            cancelBtn.textContent = 'Network error -- retry?';
+            setTimeout(function () {
+              if (!cancelling) cancelBtn.textContent = 'Cancel run';
+            }, 3000);
+          });
+      });
+    }
+
+    var timer = setInterval(function () {
+      fetch('{{ base }}/daily-reco/runs/' + runId + '/status')
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) {
+          if (!j) return;
+          if (j.log_text && logEl) logEl.textContent = j.log_text;
+          if (j.status !== 'running') {
+            clearInterval(timer);
+            badge.textContent = j.status;
+            badge.className = 'reports-badge reports-badge--' + j.status;
+            var dot = card.querySelector('.reports-run-dot');
+            if (dot) dot.className = 'reports-run-dot reports-run-dot--' + j.status;
+            if (cancelBtn) cancelBtn.style.display = 'none';
+            // Reload to render the produced-files table and finished time.
+            setTimeout(function () { window.location.reload(); }, 600);
+          }
+        })
+        .catch(function () {});
+    }, 3000);
+  });
+})();
+</script>
+{% endblock %}

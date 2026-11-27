@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+
+{% block page_title %}Dev Status{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ base }}/static/admin_codebase.css">
+{% endblock %}
+
+{% block content %}
+<div class="cb-page-header">
+    <span class="cb-page-title">Dev Status</span>
+    <span class="cb-refresh-info" id="cbLastUpdated">Loading...</span>
+    <button class="cb-refresh-btn" onclick="cbLoad()">&#8635; Refresh</button>
+</div>
+
+<div class="cb-grid" id="cbGrid">
+
+    <!-- 3. Git Status -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">Git Status</span>
+            <span class="cb-card-icon">&#9095;</span>
+        </div>
+        <div id="p-git"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-git-ts"></div>
+    </div>
+
+    <!-- 7. GitNexus Index -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">GitNexus Index</span>
+            <span class="cb-card-icon">&#128269;</span>
+        </div>
+        <div id="p-gitnexus"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-gitnexus-ts"></div>
+    </div>
+
+    <!-- 8. Latest Code Review -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">Latest Code Review</span>
+            <span class="cb-card-icon">&#128300;</span>
+        </div>
+        <div id="p-review"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-review-ts"></div>
+    </div>
+
+</div>
+
+<script>
+(function() {
+    
+    function fmt(bytes) {
+        if (bytes < 0) return 'N/A';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+        return (bytes/1048576).toFixed(1) + ' MB';
+    }
+
+    function row(label, value, badge) {
+        var b = badge ? '<span class="cb-badge cb-badge-' + badge.cls + '">' + badge.text + '</span>' : '';
+        return '<div class="cb-stat-row"><span class="cb-stat-label">' + label + '</span>'
+             + '<span class="cb-stat-value">' + value + b + '</span></div>';
+    }
+
+    function esc(v) {
+        return String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function tsNow() { return new Date().toLocaleTimeString(); }
+
+    function render(data) {
+        var now = tsNow();
+
+        // 3. Git
+        var g = data.git || {};
+        var uncommCls = g.uncommitted > 0 ? 'warn' : 'ok';
+        var uncommTxt = g.uncommitted > 0 ? g.uncommitted + ' uncommitted' : 'clean';
+        document.getElementById('p-git').innerHTML =
+            '<div class="cb-stat-row"><span class="cb-stat-label">Branch</span>'
+            + '<span class="cb-stat-value">' + esc(g.branch || '--') + '</span></div>'
+            + '<div class="cb-stat-row"><span class="cb-stat-label">Last commit</span>'
+            + '<span class="cb-stat-value"><span class="cb-commit-hash">' + esc(g.hash || '--') + '</span></span></div>'
+            + '<div class="cb-stat-row"><span class="cb-stat-label">Message</span>'
+            + '<span class="cb-commit-msg" title="' + esc(g.message || '') + '">' + esc(g.message || '--') + '</span></div>'
+            + '<div class="cb-stat-row"><span class="cb-stat-label">Author</span>'
+            + '<span class="cb-stat-value">' + esc(g.author || '--') + '</span></div>'
+            + '<div class="cb-stat-row"><span class="cb-stat-label">Date</span>'
+            + '<span class="cb-stat-value">' + esc(g.date || '--') + '</span></div>'
+            + row('Working tree', uncommTxt, {cls: uncommCls, text: uncommCls === 'ok' ? '\u2713' : '!'});
+        document.getElementById('p-git-ts').textContent = 'updated ' + now;
+
+        // 7. GitNexus
+        var gn = data.gitnexus || {};
+        if (!gn.analyzed_at) {
+            document.getElementById('p-gitnexus').innerHTML = '<span class="cb-loading">Index not found</span>';
+        } else {
+            var staleBadge = gn.stale ? {cls:'warn',text:'stale'} : {cls:'ok',text:'fresh'};
+            document.getElementById('p-gitnexus').innerHTML =
+                row('Last analyzed', gn.analyzed_at ? gn.analyzed_at.slice(0,10) : '--', staleBadge) +
+                row('Age', gn.age_h != null ? gn.age_h + 'h' : '--') +
+                row('Symbols', gn.symbols || 0) +
+                row('Relationships', gn.relationships || 0) +
+                row('Embeddings', gn.embeddings || 0);
+        }
+        document.getElementById('p-gitnexus-ts').textContent = 'updated ' + now;
+
+        // 8. Latest review
+        var lr2 = data.latest_review || {};
+        if (!lr2.filename) {
+            document.getElementById('p-review').innerHTML = '<span class="cb-loading">No review reports found</span>';
+        } else {
+            var bullets = (lr2.bullets || []).map(function(b){
+                return '<li>' + esc(b) + '</li>';
+            }).join('');
+            document.getElementById('p-review').innerHTML =
+                row('Date', lr2.date || lr2.filename) +
+                (bullets ? '<ul class="cb-bullets">' + bullets + '</ul>' : '');
+        }
+        document.getElementById('p-review-ts').textContent = 'updated ' + now;
+
+        document.getElementById('cbLastUpdated').textContent = 'Last updated ' + new Date().toLocaleTimeString();
+    }
+
+    window.cbLoad = function() {
+        document.getElementById('cbLastUpdated').textContent = 'Refreshing...';
+        fetch('{{ base }}/admin/dev-status/data', {headers: {'Accept': 'application/json'}})
+            .then(function(r){
+                if (!r.ok) return r.json().then(function(d){ throw new Error((d.detail || r.status)); });
+                return r.json();
+            })
+            .then(render)
+            .catch(function(e){
+                document.getElementById('cbLastUpdated').textContent = 'Error: ' + e.message;
+            });
+    };
+
+    cbLoad();
+    setInterval(cbLoad, 30000);
+})();
+</script>
+{% endblock %}

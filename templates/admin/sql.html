@@ -1,0 +1,353 @@
+{% extends "base.html" %}
+
+{% block page_title %}SQL Panel{% endblock %}
+
+{% block content %}
+<div class="sql-page">
+  <div class="sql-header">
+    <h1>&#128452; SQL Panel</h1>
+    <a href="{{ base }}/admin" class="back-link">&#8592; Back to Admin</a>
+  </div>
+
+  <div class="sql-warning">
+    &#9888; <strong>Read-only mode.</strong> Only SELECT queries are permitted, against LedgerBrain's database. Every statement is logged (append-only) and the last 100 are shown below. Values in plain_password, hashed_password and token columns are masked.
+  </div>
+
+  <div class="sql-grid">
+    <!-- Left: editor + results -->
+    <div>
+      <div class="card" style="margin-bottom:20px;">
+        <p class="card-title">Query Editor</p>
+        <textarea id="sqlInput" placeholder="SELECT * FROM users ORDER BY created_at DESC LIMIT 20" spellcheck="false"></textarea>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="runBtn" onclick="runQuery()">&#9654; Execute</button>
+          <button class="btn btn-secondary" onclick="formatQuery()">&#8997; Format</button>
+          <button class="btn btn-danger" onclick="clearQuery()">&#10005; Clear</button>
+        </div>
+      </div>
+
+      <!-- Results -->
+      <div id="resultsSection" class="card">
+        <div class="result-meta">
+          <p class="card-title" style="margin:0;">Results</p>
+          <div style="display:flex;gap:10px;align-items:center;">
+            <span class="result-badge" id="rowCountBadge">0 rows</span>
+            <span class="result-time" id="queryTime"></span>
+          </div>
+        </div>
+        <div id="resultsBody"></div>
+      </div>
+
+      <!-- Statement history (append-only log in LB_TOOLS_DB) -->
+      <div class="card" style="margin-top:20px;">
+        <p class="card-title">Recent statements (last 100)</p>
+        <div id="historyBody"><div class="empty-state">Loading...</div></div>
+      </div>
+    </div>
+
+    <!-- Right: quick queries + schema -->
+    <div>
+      <div class="card" style="margin-bottom:16px;">
+        <p class="card-title">Quick Queries</p>
+        <div class="quick-queries">
+          <button class="quick-btn" onclick="setQuery(this)" title="Count all users">
+            SELECT COUNT(*) as total_users FROM users
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="Users by role">
+            SELECT role, COUNT(*) as count FROM users GROUP BY role
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="Total review sessions">
+            SELECT COUNT(*) as total_sessions FROM review_sessions
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="Audit log actions breakdown">
+            SELECT action, COUNT(*) as count FROM audit_log GROUP BY action ORDER BY count DESC
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="Daily logins last 30 days">
+            SELECT DATE(created_at) as date, COUNT(*) as logins FROM audit_log WHERE action = 'login' GROUP BY DATE(created_at) ORDER BY date DESC LIMIT 30
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="Top clients by estimate count">
+            SELECT client_name, COUNT(*) as estimates FROM estimator_sessions WHERE deleted_at IS NULL GROUP BY client_name ORDER BY estimates DESC LIMIT 20
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="All users">
+            SELECT id, username, role, is_active, created_at FROM users ORDER BY created_at DESC
+          </button>
+          <button class="quick-btn" onclick="setQuery(this)" title="Recent review sessions">
+            SELECT * FROM review_sessions ORDER BY created_at DESC LIMIT 10
+          </button>
+        </div>
+      </div>
+
+      <!-- DB Maintenance -->
+      <div class="card" style="margin-bottom:16px;">
+        <p class="card-title">DB Maintenance</p>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <button class="btn btn-secondary" onclick="runWalCheckpoint()" style="font-size:12px;text-align:left;justify-content:flex-start">
+            &#128260; WAL Checkpoint (TRUNCATE)
+          </button>
+          <button class="btn btn-secondary" onclick="runVacuum()" style="font-size:12px;text-align:left;justify-content:flex-start">
+            &#128476; VACUUM (compact DB file)
+          </button>
+          <div id="maintResult" style="font-size:12px;color:var(--text-secondary);min-height:18px"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <p class="card-title">Schema Reference</p>
+
+        <details class="schema-block">
+          <summary>users</summary>
+          <div class="schema-body">
+            id &#183; username &#183; password_hash<br>
+            role &#183; is_active &#183; created_at<br>
+            last_login &#183; plain_password<br>
+            first_name &#183; last_name &#183; alias<br>
+            email_id &#183; contact_number<br>
+            employee_code &#183; designation<br>
+            teams &#183; department &#183; location<br>
+            joining_date &#183; qualification
+          </div>
+        </details>
+
+        <details class="schema-block">
+          <summary>review_sessions</summary>
+          <div class="schema-body">
+            id &#183; user_id &#183; upload_session_id<br>
+            review_session_id &#183; source_system<br>
+            rule_mode &#183; has_previous_year<br>
+            rows_analysed &#183; flags_raised<br>
+            rules_executed &#183; results_json<br>
+            column_warnings_json<br>
+            created_at &#183; completed_at
+          </div>
+        </details>
+
+        <details class="schema-block">
+          <summary>estimator_sessions</summary>
+          <div class="schema-body">
+            id &#183; user_id &#183; session_id<br>
+            client_name &#183; start_date &#183; end_date<br>
+            frequency &#183; vat_registration<br>
+            industry &#183; target_hours<br>
+            time_rates_json &#183; results_json<br>
+            suggested_rates_json<br>
+            current_file_name &#183; previous_file_name<br>
+            header_row &#183; prev_header_row<br>
+            date_range_start &#183; date_range_end<br>
+            last_edited_at &#183; last_edited_by<br>
+            deleted_at &#183; deleted_by &#183; created_at
+          </div>
+        </details>
+
+        <details class="schema-block">
+          <summary>audit_log</summary>
+          <div class="schema-body">
+            id &#183; user_id &#183; action<br>
+            detail &#183; ip_address<br>
+            user_agent &#183; created_at
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function loadHistory() {
+    const body = document.getElementById('historyBody');
+    try {
+      const res  = await fetch('{{ base }}/admin/sql/history', { headers: { 'Accept': 'application/json' } });
+      const data = await res.json();
+      if (!data.rows || data.rows.length === 0) {
+        body.innerHTML = '<div class="empty-state">No statements logged yet.</div>';
+        return;
+      }
+      let html = '<div class="table-wrap"><table class="results-table"><thead><tr>' +
+        '<th>When (IST)</th><th>Admin</th><th>Action</th><th>Statement</th><th>Rows</th><th>Error</th>' +
+        '</tr></thead><tbody>';
+      for (const r of data.rows) {
+        html += '<tr><td>' + escHtml(r.ts) + '</td><td>' + escHtml(r.username) + '</td><td>' +
+          escHtml(r.action) + '</td><td title="' + escHtml(r.statement) + '">' +
+          escHtml(r.statement.length > 120 ? r.statement.slice(0, 120) + '...' : r.statement) +
+          '</td><td>' + (r.row_count === null ? '' : r.row_count) + '</td><td>' +
+          escHtml(r.error || '') + '</td></tr>';
+      }
+      body.innerHTML = html + '</tbody></table></div>';
+    } catch (e) {
+      body.innerHTML = '<div class="empty-state">Could not load history.</div>';
+    }
+  }
+
+  async function runQuery() {
+    const query = document.getElementById('sqlInput').value.trim();
+    if (!query) return;
+
+    const btn = document.getElementById('runBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span> Running...';
+
+    const start = performance.now();
+
+    try {
+      const form = new FormData();
+      form.append('query', query);
+
+      const resp = await fetch('{{ base }}/admin/sql/execute', {
+        method: 'POST',
+        body: form,
+      });
+      const data = await resp.json();
+      const elapsed = ((performance.now() - start) / 1000).toFixed(3);
+
+      renderResults(data, elapsed);
+      loadHistory();
+    } catch (err) {
+      renderResults({ success: false, error: 'Network error: ' + err.message }, '--');
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = '\u25b6 Execute';
+    }
+  }
+
+  function renderResults(data, elapsed) {
+    const section = document.getElementById('resultsSection');
+    const body = document.getElementById('resultsBody');
+    const badge = document.getElementById('rowCountBadge');
+    const timeEl = document.getElementById('queryTime');
+
+    section.style.display = 'block';
+    timeEl.textContent = elapsed !== '--' ? `${elapsed}s` : '';
+
+    if (!data.success) {
+      badge.textContent = 'Error';
+      badge.style.background = 'color-mix(in srgb, #ef4444 20%, transparent)';
+      badge.style.borderColor = '#ef4444';
+      badge.style.color = '#fca5a5';
+      body.innerHTML = `<div class="error-box">${escHtml(data.error)}</div>`;
+      return;
+    }
+
+    badge.style.background = '';
+    badge.style.borderColor = '';
+    badge.style.color = '';
+    badge.textContent = `${data.row_count} row${data.row_count !== 1 ? 's' : ''}`;
+
+    if (!data.rows || data.rows.length === 0) {
+      body.innerHTML = '<div class="empty-state">Query returned no rows.</div>';
+      return;
+    }
+
+    const cols = data.columns;
+    let html = '<div class="table-wrap"><table class="results-table"><thead><tr>';
+    for (const col of cols) {
+      html += `<th>${escHtml(col)}</th>`;
+    }
+    html += '</tr></thead><tbody>';
+
+    for (const row of data.rows) {
+      html += '<tr>';
+      for (const col of cols) {
+        const val = row[col];
+        const display = val === null || val === undefined ? '<span style="color:var(--text-secondary,#94a3b8);font-style:italic;">NULL</span>' : escHtml(String(val));
+        html += `<td title="${val !== null && val !== undefined ? escHtml(String(val)) : 'NULL'}">${display}</td>`;
+      }
+      html += '</tr>';
+    }
+
+    html += '</tbody></table></div>';
+
+    if (data.row_count === 1000) {
+      html += '<p style="margin-top:10px;font-size:12px;color:var(--text-secondary,#94a3b8);">\u26a0 Results capped at 1000 rows. Add a more specific WHERE clause to see more.</p>';
+    }
+
+    body.innerHTML = html;
+  }
+
+  function setQuery(btn) {
+    document.getElementById('sqlInput').value = btn.textContent.trim();
+    document.getElementById('sqlInput').focus();
+  }
+
+  function clearQuery() {
+    document.getElementById('sqlInput').value = '';
+    document.getElementById('resultsSection').style.display = 'none';
+    document.getElementById('sqlInput').focus();
+  }
+
+  function formatQuery() {
+    const ta = document.getElementById('sqlInput');
+    let q = ta.value.trim();
+    if (!q) return;
+
+    // Simple keyword capitalisation and newlines
+    const keywords = ['SELECT', 'FROM', 'WHERE', 'GROUP BY', 'ORDER BY', 'HAVING',
+                      'LEFT JOIN', 'INNER JOIN', 'RIGHT JOIN', 'JOIN', 'ON',
+                      'AND', 'OR', 'LIMIT', 'OFFSET', 'UNION', 'DISTINCT'];
+    // Collapse whitespace
+    q = q.replace(/\s+/g, ' ');
+    for (const kw of keywords) {
+      const re = new RegExp('\\b' + kw.replace(/ /g, '\\s+') + '\\b', 'gi');
+      q = q.replace(re, '\n' + kw + ' ');
+    }
+    q = q.replace(/\n\s*/g, '\n').trim();
+    ta.value = q;
+  }
+
+  function escHtml(str) {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  loadHistory();
+
+  // Ctrl+Enter / Cmd+Enter to run
+  document.getElementById('sqlInput').addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+      e.preventDefault();
+      runQuery();
+    }
+  });
+
+  async function runWalCheckpoint() {
+    const el = document.getElementById('maintResult');
+    el.textContent = 'Running WAL checkpoint...';
+    try {
+      const res  = await fetch('{{ base }}/admin/sql/wal-checkpoint', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        el.textContent = `\u2713 WAL checkpoint done -- pages checkpointed: ${data.checkpointed}, log size: ${data.log}, busy: ${data.busy}`;
+        el.style.color = '#16a34a';
+      } else {
+        el.textContent = '\u2717 ' + (data.error || 'Failed');
+        el.style.color = '#dc2626';
+      }
+    } catch (e) {
+      el.textContent = '\u2717 Network error';
+      el.style.color = '#dc2626';
+    }
+  }
+
+  async function runVacuum() {
+    const el = document.getElementById('maintResult');
+    el.textContent = 'Running VACUUM (may take a moment)...';
+    try {
+      const res  = await fetch('{{ base }}/admin/sql/vacuum', { method: 'POST' });
+      const data = await res.json();
+      if (data.ok) {
+        el.textContent = '\u2713 VACUUM complete -- DB file compacted.';
+        el.style.color = '#16a34a';
+      } else {
+        el.textContent = '\u2717 ' + (data.error || 'Failed');
+        el.style.color = '#dc2626';
+      }
+    } catch (e) {
+      el.textContent = '\u2717 Network error';
+      el.style.color = '#dc2626';
+    }
+  }
+</script>
+{% endblock %}

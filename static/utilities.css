@@ -1,0 +1,158 @@
+/* =========================
+   UTILITY CLASSES
+   Micro-helpers that replace repetitive inline styles.
+   Load after tokens.css so var() references resolve.
+========================= */
+/* -- Spacing -- margin -- */
+/* -- Spacing -- padding -- */
+/* -- Sizing -- */
+/* -- Display -- */
+/* -- Layout -- */
+/* -- Gap -- */
+/* -- Grid -- */
+.grid { display: grid; }
+/* -- Overflow -- */
+/* -- Typography -- */
+.text-secondary { color: var(--text-secondary); }
+/* =========================
+   QOL PRIMITIVES
+   Shared UI primitives for clarity. See plan:
+   good-good-any-other-melodic-matsumoto.md
+========================= */
+/* Anchor variant: when the tip would overflow the right edge, add .info-tip--right */
+.legend {
+    margin: 12px 0 16px;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+    border-radius: 8px;
+    background: var(--surface-2, rgba(255, 255, 255, 0.02));
+}
+.legend > summary {
+    cursor: pointer;
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    user-select: none;
+}
+.legend > summary::-webkit-details-marker { display: none; }
+.legend > summary::after {
+    content: "\25BC";
+    margin-left: auto;
+    font-size: 10px;
+    transition: transform 0.15s ease;
+}
+.legend[open] > summary::after { transform: rotate(180deg); }
+.legend > summary:hover { color: var(--text-primary); }
+.legend-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+}
+/* Generic mini badge -- alias of .vr-mini-badge for non-VAT pages */
+/* OK */
+/* ? */
+/* ? */
+/* -- */
+.confirm-dialog {
+    
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+    border-radius: 10px;
+    background: var(--surface-1, #1a1f2e);
+    color: var(--text-primary);
+    padding: 0;
+    max-width: 440px;
+    width: 90vw;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+
+    
+    transform: perspective(800px) translate3d(0, -150%, 0) rotateX(90deg);
+    opacity: 0;
+    transition: transform .7s cubic-bezier(0.34, 1.56, 0.64, 1), opacity .4s ease,
+                overlay .4s allow-discrete, display .4s allow-discrete;
+}
+.confirm-dialog[open] {
+    transform: perspective(800px) translate3d(0, 0, 0) rotateX(0deg);
+    opacity: 1;
+}
+@starting-style {
+    .confirm-dialog[open] {
+        transform: perspective(800px) translate3d(0, -150%, 0) rotateX(90deg);
+        opacity: 0;
+    }
+}
+.confirm-dialog::backdrop {
+    background: rgba(0, 0, 0, 0.6);
+    backdrop-filter: blur(2px);
+    opacity: 0;
+    transition: opacity .4s ease, overlay .4s allow-discrete, display .4s allow-discrete;
+}
+.confirm-dialog[open]::backdrop {
+    opacity: 1;
+}
+@starting-style {
+    .confirm-dialog[open]::backdrop { opacity: 0; }
+}
+.confirm-dialog-head {
+    padding: 16px 18px 8px;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+.confirm-dialog-body {
+    padding: 0 18px 16px;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-secondary);
+}
+.confirm-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px 18px;
+    border-top: 1px solid var(--border-color, rgba(255, 255, 255, 0.06));
+    background: rgba(0, 0, 0, 0.12);
+    border-radius: 0 0 10px 10px;
+}
+.confirm-dialog-btn {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color, rgba(255, 255, 255, 0.12));
+    background: transparent;
+    color: var(--text-primary);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.confirm-dialog-btn:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+.confirm-dialog-btn--danger {
+    background: #ef4444;
+    border-color: #ef4444;
+    color: #ffffff;
+}
+.confirm-dialog-btn--danger:hover {
+    background: #dc2626;
+    border-color: #dc2626;
+}
+.confirm-dialog-btn--primary {
+    background: var(--accent, #6366f1);
+    border-color: var(--accent, #6366f1);
+    color: #ffffff;
+}
+.confirm-dialog-btn--primary:hover {
+    background: #4f46e5;
+}
+/* Glossary page styles (used by /glossary template) */
+/* Sticky table head -- apply class to <table>. Requires the table to live
+   inside a scrollable wrapper (or the page itself to scroll). */
+/* -- Site footer (small, unobtrusive, holds the glossary link) -- */

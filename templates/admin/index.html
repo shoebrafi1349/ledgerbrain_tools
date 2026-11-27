@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block page_title %}Admin{% endblock %}
+
+{% block content %}
+<div class="ppt-grid" style="max-width:1100px;margin:32px auto;padding:0 24px;">
+    <div class="ppt-card">
+        <div class="ppt-title">SQL Panel</div>
+        <div class="ppt-desc">Run read-only SELECT queries against LedgerBrain's database. Every statement is logged.</div>
+        <a class="ppt-btn" href="{{ base }}/admin/sql">Open</a>
+    </div>
+    <div class="ppt-card">
+        <div class="ppt-title">Code Base</div>
+        <div class="ppt-desc">File counts, database size and activity for the LedgerBrain checkout.</div>
+        <a class="ppt-btn" href="{{ base }}/admin/codebase">Open</a>
+    </div>
+    <div class="ppt-card">
+        <div class="ppt-title">Dev Status</div>
+        <div class="ppt-desc">Git status, GitNexus index freshness and the latest code review.</div>
+        <a class="ppt-btn" href="{{ base }}/admin/dev-status">Open</a>
+    </div>
+    <div class="ppt-card">
+        <div class="ppt-title">Meeting Slides</div>
+        <div class="ppt-desc">Presentation decks for the fortnightly meetings.</div>
+        <a class="ppt-btn" href="{{ base }}/admin/presentations">Open</a>
+    </div>
+</div>
+{% endblock %}

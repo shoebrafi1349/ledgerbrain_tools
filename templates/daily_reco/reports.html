@@ -1,0 +1,1139 @@
+{% extends "base.html" %}
+{% block page_title %}Daily Reco{% endblock %}
+
+{% macro kpi_card(label, value, color, sub_html) %}
+<div class="kpi-card {{ color }}">
+    <div class="kpi-label">{{ label }}</div>
+    <div class="kpi-value">{{ value }}</div>
+    <div class="kpi-sub">{{ sub_html | safe }}</div>
+</div>
+{% endmacro %}
+
+{% macro delta_span(delta_txt, delta_cls) %}
+{% if delta_txt %}<span class="kpi-delta {{ delta_cls }}">{{ delta_txt }}</span>{% endif %}
+{% endmacro %}
+
+{% macro report_table(tab, show_trigger, kind=None, range_mode=False, from_date=None, to_date=None) %}
+{% if tab.available and tab.table %}
+<div class="panel-header">
+    <h3>{{ tab.label }}
+        <span class="panel-header-meta">
+            {% if tab.table.truncated %}showing first {{ tab.table.rows|length }} of {{ tab.table.total }}{% else %}{{ tab.table.total }} row{{ 's' if tab.table.total != 1 else '' }}{% endif %}
+        </span>
+    </h3>
+    {% if range_mode %}
+    <a href="{{ base }}/daily-reco/export-range?kind={{ kind }}&from_date={{ from_date }}&to_date={{ to_date }}" class="btn btn-primary reports-download-btn">Download Excel</a>
+    {% else %}
+    <a href="{{ base }}/daily-reco/files/{{ tab.file_id }}/download" class="btn btn-primary reports-download-btn">Download Excel</a>
+    {% endif %}
+</div>
+{% if tab.table.rows %}
+<div class="table-scroll">
+    <table class="results-table">
+        <thead><tr>{% for col in tab.table.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+        <tbody>
+            {% for row in tab.table.rows %}
+            <tr>{% for col in tab.table.columns %}<td>{{ row[col] if row[col] is not none else '' }}</td>{% endfor %}</tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<div class="empty-state">
+    <span class="icon">&#9989;</span>
+    <p><strong>{{ "No exceptions in this range." if range_mode else "No exceptions today." }}</strong></p>
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state">
+    <span class="icon">&#128203;</span>
+    <p><strong>{{ "Nothing generated in this range." if range_mode else "Not generated today." }}</strong></p>
+    {% if show_trigger and not range_mode %}<p class="empty-state-hint">Run the reconciliation above to generate it.</p>{% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ base }}/static/reports.css">
+{% endblock %}
+
+{% block content %}
+<div class="dr-wrapper">
+
+{% set any_available = display_tabs.delivered.available or display_tabs.stats.available or display_tabs.missed.available or display_tabs.incoming.available %}
+<div class="reports-hero">
+  <div>
+    <div class="reports-hero-eyebrow">Daily Reco</div>
+    <span class="reports-title">Account App &harr; AdvanceTrack</span>
+    <span class="reports-sub">Daily Account App-to-Portal reconciliation and browse the workbooks it produces.</span>
+  </div>
+  <div class="reports-hero-right">
+    {% if in_progress_run %}
+      <div class="reports-hero-status running">Running&hellip;</div>
+      <div class="reports-hero-status-label">Started today{% if in_progress_run_user %} by {{ in_progress_run_user }}{% endif %}</div>
+    {% elif latest_run_today %}
+      <div class="reports-hero-status done">{{ latest_run_today_time }}</div>
+      <div class="reports-hero-status-label">Completed today{% if latest_run_today_user %} by {{ latest_run_today_user }}{% endif %}</div>
+    {% else %}
+      <div class="reports-hero-status idle">&mdash;</div>
+      <div class="reports-hero-status-label">Not run yet today</div>
+    {% endif %}
+    {% if is_admin %}
+    <a href="{{ base }}/daily-reco/runs" class="reports-hero-logs-link">View run logs</a>
+    {% endif %}
+  </div>
+</div>
+
+{# &#9472;&#9472; Running / locked / trigger state (mutually exclusive) &#9472;&#9472; #}
+{% if in_progress_run %}
+<div class="reports-banner reports-banner--running" id="runningBanner" data-run-id="{{ in_progress_run.run_id }}">
+    <div class="reports-progress-head">
+        <span class="reports-banner-dot"></span>
+        <span id="rbStage">Reconciliation running&hellip;</span>
+        <span id="rbPct" class="reports-progress-pct">0%</span>
+        {% if in_progress_run_user %}<span class="reports-progress-started-by">started by {{ in_progress_run_user }}</span>{% endif %}
+        <a href="{{ base }}/daily-reco/runs/{{ in_progress_run.run_id }}" class="reports-link reports-progress-log-link">View live log</a>
+        <button id="rbCancelBtn" class="reports-danger-link reports-progress-cancel-btn">Cancel run</button>
+    </div>
+    <div class="reports-progress-track"><div class="reports-progress-fill" id="rbFill"></div></div>
+    <pre class="reports-log" id="rbLog"></pre>
+    <button id="rbContinueBtn" class="btn btn-primary reports-progress-continue-btn" style="display:none">Continue</button>
+</div>
+{% elif not show_trigger %}
+<div class="reports-banner reports-banner--locked">
+    Today's reconciliation already completed at {{ latest_run_today_display }}{% if latest_run_today_user %} by {{ latest_run_today_user }}{% endif %} -- view results in the tabs below.
+</div>
+{% else %}
+
+{% if is_admin and latest_run_today %}
+<div class="reports-rerun-row">
+  <p class="reports-rerun-note">Already run today at {{ latest_run_today_display }}{% if latest_run_today_user %} by {{ latest_run_today_user }}{% endif %} -- running again creates a new run.</p>
+  <span class="reports-rerun-actions">
+    <button id="delete-files-btn" class="reports-danger-link">Delete reports only</button>
+    <span class="reports-rerun-sep">&middot;</span>
+    <button id="delete-all-btn" class="reports-danger-link">Delete all</button>
+  </span>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-header">
+    <h2>Run reconciliation</h2>
+  </div>
+  <div class="card-body">
+
+    {% if is_admin %}
+    <div class="rr-tabs" id="rrTabs">
+      <button type="button" class="rr-tab active" data-tab="run">Run</button>
+      <button type="button" class="rr-tab" data-tab="excluded">Excluded Jobs</button>
+      <button type="button" class="rr-tab" data-tab="recipients">Email Recipients</button>
+    </div>
+    {% endif %}
+
+    <div class="rr-tab-panel active" data-tab="run">
+      <div class="reports-run-buttons{% if email_status and email_status.kinds %} reports-run-buttons--three{% endif %}">
+        <button id="scrape-run-btn" class="reports-run-btn reports-run-btn--primary">
+          <span class="reports-run-btn-title">&#8681; Scrape + Run</span>
+          <span class="reports-run-btn-desc">Download fresh reports first, then reconcile.</span>
+        </button>
+        <button id="run-now-btn" class="reports-run-btn reports-run-btn--secondary">
+          <span class="reports-run-btn-title">&#9654; Run now</span>
+          <span class="reports-run-btn-desc">Reconcile today's already-downloaded reports.</span>
+        </button>
+        {% if email_status and email_status.kinds %}
+        <button id="send-emails-btn" class="reports-run-btn reports-run-btn--secondary">
+          <span class="reports-run-btn-title">&#9993; Send emails only</span>
+          <span class="reports-run-btn-desc">
+            {% if email_status.pending %}Resend today's report emails ({{ email_status.pending|length }} of {{ email_status.kinds|length }} not sent yet). No scrape, no regeneration.
+            {% else %}Resend today's report emails (all {{ email_status.kinds|length }} already sent). No scrape, no regeneration.{% endif %}
+          </span>
+        </button>
+        {% endif %}
+      </div>
+
+      {% if is_admin %}
+      <div class="reports-toggle-row">
+        <label class="reports-toggle" title="Show the browser while scraping instead of running headless">
+          <input type="checkbox" id="opt-headless">
+          <span class="reports-toggle-track"><span class="reports-toggle-thumb"></span></span>
+          <span class="reports-toggle-label">Headless</span>
+        </label>
+        <label class="reports-toggle" title="Open each report as an Outlook draft for review">
+          <input type="checkbox" id="opt-email">
+          <span class="reports-toggle-track"><span class="reports-toggle-thumb"></span></span>
+          <span class="reports-toggle-label">Draft emails</span>
+        </label>
+        <label class="reports-toggle" title="Actually send all 4 report emails via Outlook to the recipients below">
+          <input type="checkbox" id="opt-send">
+          <span class="reports-toggle-track"><span class="reports-toggle-thumb"></span></span>
+          <span class="reports-toggle-label">Send emails</span>
+        </label>
+      </div>
+      {% endif %}
+
+      <div class="reports-actions">
+        <span id="run-msg" class="reports-msg"></span>
+      </div>
+
+      <div class="reports-progress-card" id="triggerProgress" style="display:none">
+        <div class="reports-progress-head">
+          <span id="tpStage">Starting&hellip;</span>
+          <span id="tpPct" class="reports-progress-pct">0%</span>
+          <button id="tpCancelBtn" class="reports-danger-link reports-progress-cancel-btn">Cancel run</button>
+        </div>
+        <div class="reports-progress-track"><div class="reports-progress-fill" id="tpFill"></div></div>
+        <pre class="reports-log" id="tpLog"></pre>
+        <button id="tpContinueBtn" class="btn btn-primary reports-progress-continue-btn" style="display:none">Continue</button>
+      </div>
+    </div>
+
+    {% if is_admin %}
+    <div class="rr-tab-panel" data-tab="excluded">
+      <form id="exception-add-form" class="reports-exception-form">
+        <input type="text" id="exception-job-id" class="reports-exception-input" placeholder="Job ID" required>
+        <input type="text" id="exception-note" class="reports-exception-input reports-exception-input--note" placeholder="Note (optional)">
+        <button type="submit" class="btn btn-primary">Add</button>
+      </form>
+      <span id="exception-msg" class="reports-msg"></span>
+
+      <button type="button" id="exception-bulk-toggle" class="reports-link reports-bulk-toggle">Bulk add&hellip;</button>
+      <div id="exception-bulk-panel" class="reports-bulk-panel" style="display:none">
+        <textarea id="exception-bulk-text" class="reports-bulk-textarea"
+          placeholder="One Job ID per line, e.g.&#10;370916&#10;371076, note for this one"></textarea>
+        <div class="reports-bulk-actions">
+          <button type="button" id="exception-bulk-submit" class="btn btn-primary">Add all</button>
+          <span id="exception-bulk-msg" class="reports-msg"></span>
+        </div>
+      </div>
+
+      <div class="table-scroll" id="exception-table-wrap" {% if not job_exceptions %}style="display:none"{% endif %}>
+        <table class="results-table" id="exception-table">
+          <thead><tr><th>Job ID</th><th>Note</th><th>Added</th><th></th></tr></thead>
+          <tbody>
+            {% for exc in job_exceptions %}
+            <tr data-id="{{ exc.id }}">
+              <td>{{ exc.job_id }}</td>
+              <td>{{ exc.note }}</td>
+              <td>{{ exc.created_display }}</td>
+              <td><button type="button" class="reports-danger-link exception-remove-btn" data-id="{{ exc.id }}">Remove</button></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <p class="reports-empty" id="exception-empty" {% if job_exceptions %}style="display:none"{% endif %}>No excluded jobs.</p>
+    </div>
+
+    <div class="rr-tab-panel" data-tab="recipients">
+      <div class="rcp-tabs" id="rcpTabs">
+        {% for kind, label in [('delivered', 'Delivered'), ('stats', 'Status'), ('missed', 'Missed Delivery'), ('incoming', 'Incoming')] %}
+        <button type="button" class="rcp-tab {% if loop.first %}active{% endif %}" data-kind="{{ kind }}">{{ label }}</button>
+        {% endfor %}
+      </div>
+
+      {% for kind, label in [('delivered', 'Delivered'), ('stats', 'Status'), ('missed', 'Missed Delivery'), ('incoming', 'Incoming')] %}
+      <div class="rcp-tab-panel reports-recipient-group {% if loop.first %}active{% endif %}" data-kind="{{ kind }}">
+        <form class="reports-exception-form reports-recipient-form" data-kind="{{ kind }}">
+          <select class="reports-exception-input reports-recipient-role">
+            <option value="to">To</option>
+            <option value="cc">CC</option>
+          </select>
+          <input type="text" class="reports-exception-input reports-recipient-name" placeholder="Name (optional)">
+          <input type="email" class="reports-exception-input reports-recipient-email" placeholder="Email" required>
+          <button type="submit" class="btn btn-primary">Add</button>
+        </form>
+        <span class="reports-msg reports-recipient-msg"></span>
+
+        <div class="table-scroll" {% if not recipients_by_kind[kind] %}style="display:none"{% endif %}>
+          <table class="results-table reports-recipient-table">
+            <thead><tr><th>Role</th><th>Name</th><th>Email</th><th></th></tr></thead>
+            <tbody>
+              {% for rcp in recipients_by_kind[kind] %}
+              <tr data-id="{{ rcp.id }}">
+                <td>{{ rcp.role | upper }}</td>
+                <td>{{ rcp.name }}</td>
+                <td>{{ rcp.email }}</td>
+                <td><button type="button" class="reports-danger-link reports-recipient-remove-btn" data-id="{{ rcp.id }}">Remove</button></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <p class="reports-empty reports-recipient-empty" {% if recipients_by_kind[kind] %}style="display:none"{% endif %}>No recipients yet.</p>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+  </div>
+</div>
+{% endif %}
+
+<div class="reports-export-row">
+  <button id="export-all-btn" class="btn btn-primary" {% if not any_available %}disabled{% endif %}>Export All Reports</button>
+</div>
+
+{# &#9472;&#9472; KPI rows (always visible, above the tabs) &#9472;&#9472; #}
+{% if range_mode %}
+<p class="reports-kpi-heading">{{ range_label }} <span class="reports-hint">(vs previous equal period)</span></p>
+<div class="kpi-strip">
+  {% for k in range_kpis %}
+    {% set color = {"Delivered": "blue", "Status": "amber", "Missed": "red", "Incoming": "green"}.get(k.label, "blue") %}
+    {% set sub = "Previous period: " ~ k.prev ~ " " ~ delta_span(k.delta_txt, k.delta_cls) %}
+    {{ kpi_card(k.label, k.cur, color, sub) }}
+  {% endfor %}
+</div>
+{% else %}
+<p class="reports-kpi-heading">Today vs Yesterday</p>
+<div class="kpi-strip">
+  {% for k in day_kpis %}
+    {% set color = {"Delivered": "blue", "Status": "amber", "Missed": "red", "Incoming": "green"}.get(k.label, "blue") %}
+    {% set sub = "Yesterday: " ~ k.prev ~ " " ~ delta_span(k.delta_txt, k.delta_cls) %}
+    {{ kpi_card(k.label, k.cur, color, sub) }}
+  {% endfor %}
+</div>
+{% endif %}
+
+<p class="reports-kpi-heading">This month &middot; {{ current_month }}</p>
+<div class="kpi-strip">
+  {% for k in kpis %}
+    {% set color = {"Delivered exceptions": "blue", "Status mismatches": "amber", "Missed deliveries": "red", "Incoming pending": "green"}.get(k.label, "blue") %}
+    {% if k.sub_kind == "majority" %}
+      {% set sub = "Majority: <strong>" ~ k.majority_team ~ "</strong>" %}
+    {% else %}
+      {% set sub = "Last month: " ~ k.prev ~ " " ~ delta_span(k.delta_txt, k.delta_cls) %}
+    {% endif %}
+    {{ kpi_card(k.label, k.cur, color, sub) }}
+  {% endfor %}
+</div>
+
+{# &#9472;&#9472; Tabs + custom date range picker (far right) &#9472;&#9472; #}
+<div class="reports-tabs-row">
+  <div class="exc-tabs" id="drTabs">
+      <button class="exc-tab active" data-tab="consolidated">Consolidated</button>
+      <button class="exc-tab" data-tab="delivered">Delivered
+          {% if display_tabs.delivered.available %}<span class="exc-tab-badge {% if display_tabs.delivered.row_count == 0 %}zero{% endif %}">{{ display_tabs.delivered.row_count }}</span>{% endif %}
+      </button>
+      <button class="exc-tab" data-tab="stats">Status
+          {% if display_tabs.stats.available %}<span class="exc-tab-badge {% if display_tabs.stats.row_count == 0 %}zero{% endif %}">{{ display_tabs.stats.row_count }}</span>{% endif %}
+      </button>
+      <button class="exc-tab" data-tab="missed">Missed Delivery
+          {% if display_tabs.missed.available %}<span class="exc-tab-badge {% if display_tabs.missed.row_count == 0 %}zero{% endif %}">{{ display_tabs.missed.row_count }}</span>{% endif %}
+      </button>
+      <button class="exc-tab" data-tab="incoming">Incoming
+          {% if display_tabs.incoming.available %}<span class="exc-tab-badge {% if display_tabs.incoming.row_count == 0 %}zero{% endif %}">{{ display_tabs.incoming.row_count }}</span>{% endif %}
+      </button>
+  </div>
+
+  <form class="reports-range-form" method="get" action="{{ base }}/daily-reco">
+    <input type="date" name="from_date" value="{{ from_date }}" class="reports-exception-input reports-range-input">
+    <span class="reports-range-sep">&ndash;</span>
+    <input type="date" name="to_date" value="{{ to_date }}" class="reports-exception-input reports-range-input">
+    <button type="submit" class="btn btn-primary reports-range-submit">View</button>
+    {% if range_mode %}<a href="{{ base }}/daily-reco" class="reports-danger-link reports-range-clear">Clear</a>{% endif %}
+  </form>
+</div>
+
+{# &#9472;&#9472; Consolidated tab: charts only &#9472;&#9472; #}
+<div class="exc-tab-panel active" id="tab-consolidated">
+
+  {% if range_mode %}
+  <div class="reports-chart-card reports-chart-card--wide">
+    <div class="reports-chart-title">{{ range_label }} <span class="reports-chart-sub">(exceptions by day)</span></div>
+    {% if range_series %}
+    <div style="position:relative">
+      <svg id="recoChartRange" width="100%" height="260" style="display:block;cursor:crosshair"></svg>
+      <div id="recoChartRangeTip" class="reports-chart-tip"></div>
+    </div>
+    {% else %}
+    <div class="reports-empty">No runs found in this range.</div>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="reports-charts-row">
+    <div class="reports-chart-card">
+      <div class="reports-chart-title">{{ current_month }} <span class="reports-chart-sub">(exceptions by day)</span></div>
+      {% if current_series %}
+      <div style="position:relative">
+        <svg id="recoChartCurrent" width="100%" height="220" style="display:block;cursor:crosshair"></svg>
+        <div id="recoChartCurrentTip" class="reports-chart-tip"></div>
+      </div>
+      {% else %}
+      <div class="reports-empty">No runs yet this month.</div>
+      {% endif %}
+    </div>
+
+    <div class="reports-chart-card">
+      <div class="reports-chart-title">{{ last_month }} <span class="reports-chart-sub">(exceptions by day)</span></div>
+      {% if last_series %}
+      <div style="position:relative">
+        <svg id="recoChartLast" width="100%" height="220" style="display:block;cursor:crosshair"></svg>
+        <div id="recoChartLastTip" class="reports-chart-tip"></div>
+      </div>
+      {% else %}
+      <div class="reports-empty">No runs recorded last month.</div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="reports-legend">
+    <span class="reports-legend-item"><i style="background:#6366f1"></i>Delivered</span>
+    <span class="reports-legend-item"><i style="background:#f59e0b"></i>Status</span>
+    <span class="reports-legend-item"><i style="background:#ef4444"></i>Missed Delivery</span>
+    <span class="reports-legend-item"><i style="background:#22c55e"></i>Incoming</span>
+  </div>
+
+</div>
+
+{# &#9472;&#9472; Delivered tab &#9472;&#9472; #}
+<div class="exc-tab-panel" id="tab-delivered">
+  <div class="panel">{{ report_table(display_tabs.delivered, show_trigger, 'delivered', range_mode, from_date, to_date) }}</div>
+</div>
+
+{# &#9472;&#9472; Status tab: Inconsistency Count matrix (today), Reconcilation list (range) &#9472;&#9472; #}
+<div class="exc-tab-panel" id="tab-stats">
+  <div class="panel">
+    {% if not range_mode and tabs.stats.available and tabs.stats.incons %}
+    <div class="panel-header">
+      <h3>Status <span class="panel-header-meta">Inconsistency Count by Team</span></h3>
+      <a href="{{ base }}/daily-reco/files/{{ tabs.stats.file_id }}/download" class="btn btn-primary reports-download-btn">Download Excel</a>
+    </div>
+    <div class="table-scroll">
+      <table class="results-table">
+        <thead><tr>{% for col in tabs.stats.incons.columns %}<th>{{ col }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in tabs.stats.incons.rows %}
+          <tr {% if loop.last %}class="reports-total-row"{% endif %}>
+            {% for col in tabs.stats.incons.columns %}<td>{{ row[col] if row[col] is not none else '' }}</td>{% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    {{ report_table(display_tabs.stats, show_trigger, 'stats', range_mode, from_date, to_date) }}
+    {% endif %}
+  </div>
+</div>
+
+{# &#9472;&#9472; Missed Delivery tab: team summary (today only) + full table &#9472;&#9472; #}
+<div class="exc-tab-panel" id="tab-missed">
+  {% if not range_mode and tabs.missed.available and tabs.missed.team_summary %}
+  <div class="panel reports-mb">
+    <div class="panel-header"><h3>By Team</h3></div>
+    <div class="table-scroll">
+      <table class="results-table">
+        <thead><tr><th>Team</th><th>No. of Jobs</th></tr></thead>
+        <tbody>
+          {% for row in tabs.missed.team_summary %}
+          <tr><td>{{ row.Team }}</td><td>{{ row["No. of Jobs"] }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+  <div class="panel">{{ report_table(display_tabs.missed, show_trigger, 'missed', range_mode, from_date, to_date) }}</div>
+</div>
+
+{# &#9472;&#9472; Incoming tab &#9472;&#9472; #}
+<div class="exc-tab-panel" id="tab-incoming">
+  <div class="panel">{{ report_table(display_tabs.incoming, show_trigger, 'incoming', range_mode, from_date, to_date) }}</div>
+</div>
+
+</div>{# /dr-wrapper #}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // \u2500\u2500 Export All Reports: sequential downloads (not a zip, per request) --
+  // one file per kind for today, or one combined-range file per kind when a
+  // custom date range is active. \u2500\u2500
+  var btn = document.getElementById('export-all-btn');
+  if (!btn || btn.disabled) return;
+  var files = [
+    {% if range_mode %}
+      {% for kind in ['delivered', 'stats', 'missed', 'incoming'] %}
+        {% if display_tabs[kind].available %}
+        { url: '{{ base }}/daily-reco/export-range?kind={{ kind }}&from_date={{ from_date }}&to_date={{ to_date }}',
+          filename: {{ (display_tabs[kind].label ~ ' ' ~ from_date ~ '_to_' ~ to_date ~ '.xlsx') | tojson }} },
+        {% endif %}
+      {% endfor %}
+    {% else %}
+      {% for kind in ['delivered', 'stats', 'missed', 'incoming'] %}
+        {% if tabs[kind].available %}{ id: {{ tabs[kind].file_id }}, filename: {{ tabs[kind].filename | tojson }} },{% endif %}
+      {% endfor %}
+    {% endif %}
+  ];
+  btn.addEventListener('click', function () {
+    files.forEach(function (f, i) {
+      setTimeout(function () {
+        var a = document.createElement('a');
+        a.href = f.url || ('{{ base }}/daily-reco/files/' + f.id + '/download');
+        a.download = f.filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }, i * 400);
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Admin: delete today's session (two modes) \u2500\u2500
+  function wireDelete(btnId, url, title, body) {
+    var btn = document.getElementById(btnId);
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      Promise.resolve(
+        typeof window.ledgerConfirm === 'function'
+          ? window.ledgerConfirm({ title: title, body: body, confirmLabel: 'Delete', danger: true })
+          : window.confirm(title + ' ' + body)
+      ).then(function (ok) {
+        if (!ok) return;
+        btn.disabled = true;
+        fetch(url, { method: 'POST' })
+          .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
+          .then(function () { window.location.reload(); })
+          .catch(function () {
+            btn.disabled = false;
+            alert('Could not complete the delete.');
+          });
+      });
+    });
+  }
+
+  wireDelete(
+    'delete-all-btn', '{{ base }}/daily-reco/delete-today-all',
+    "Delete today's session?",
+    "This permanently deletes today's reconciliation run(s) and every workbook produced today, and resets the once-a-day lock. This cannot be undone."
+  );
+  wireDelete(
+    'delete-files-btn', '{{ base }}/daily-reco/delete-today-files',
+    "Delete today's generated reports?",
+    "This permanently deletes today's produced workbooks. The run record and the once-a-day lock stay in place. This cannot be undone."
+  );
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Tab switching (scoped to .dr-wrapper, mirrors bk_review_estimator.html) \u2500\u2500
+  var tabs   = document.querySelectorAll('.dr-wrapper .exc-tab');
+  var panels = document.querySelectorAll('.dr-wrapper .exc-tab-panel');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (t) { t.classList.remove('active'); });
+      panels.forEach(function (p) { p.classList.remove('active'); });
+      tab.classList.add('active');
+      var panel = document.getElementById('tab-' + tab.dataset.tab);
+      if (panel) panel.classList.add('active');
+    });
+  });
+})();
+</script>
+
+<script>
+// \u2500\u2500 Shared: poll a run's real progress (stage + percent from the actual
+// subprocess output, not simulated) until it stops running. Once it stops,
+// the final state (stage label, log, fill colour) stays on screen -- the
+// page only reloads when the user clicks "Continue", so the log never
+// vanishes out from under them regardless of how the run ended. \u2500\u2500
+var REPORTS_STATUS_LABELS = { success: 'Completed', error: 'Run failed', cancelled: 'Cancelled by user' };
+
+function reportsFinishRun(j, els) {
+  var label = REPORTS_STATUS_LABELS[j.status] || j.status;
+  if (els.stage) els.stage.textContent = label;
+  if (els.cancelBtn) els.cancelBtn.style.display = 'none';
+  if (els.fill) {
+    els.fill.classList.remove('reports-progress-fill--done', 'reports-progress-fill--error');
+    els.fill.classList.add(j.status === 'success' ? 'reports-progress-fill--done' : 'reports-progress-fill--error');
+    if (j.status === 'success') {
+      els.fill.style.width = '100%';
+      if (els.pct) els.pct.textContent = '100%';
+    }
+  }
+  if (els.continueBtn) {
+    els.continueBtn.style.display = 'inline-block';
+    els.continueBtn.addEventListener('click', function () { window.location.reload(); }, { once: true });
+  }
+}
+
+function reportsPollProgress(runId, els) {
+  var lastPct = -1;
+  var inFlight = false;
+  var cancelling = false;
+
+  if (els.cancelBtn) {
+    els.cancelBtn.addEventListener('click', function () {
+      if (cancelling) return;
+      cancelling = true;
+      els.cancelBtn.disabled = true;
+      els.cancelBtn.textContent = 'Cancelling...';
+      fetch('{{ base }}/daily-reco/runs/' + runId + '/cancel', { method: 'POST' })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (res.ok) return;  // success -- leave it on "Cancelling...", the poller below will finish it off
+          // 404/409: nothing was actually cancelled (already finished, or between
+          // subprocess steps right now) -- surface it and let the user retry.
+          cancelling = false;
+          els.cancelBtn.disabled = false;
+          els.cancelBtn.textContent = (res.j && res.j.detail) || 'Cancel failed -- retry?';
+          setTimeout(function () {
+            if (!cancelling) els.cancelBtn.textContent = 'Cancel run';
+          }, 3000);
+        })
+        .catch(function () {
+          cancelling = false;
+          els.cancelBtn.disabled = false;
+          els.cancelBtn.textContent = 'Network error -- retry?';
+          setTimeout(function () {
+            if (!cancelling) els.cancelBtn.textContent = 'Cancel run';
+          }, 3000);
+        });
+    });
+  }
+
+  var timer = setInterval(function () {
+    if (inFlight) return; // avoid overlapping requests racing each other
+    inFlight = true;
+    fetch('{{ base }}/daily-reco/runs/' + runId + '/status')
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        inFlight = false;
+        if (!j) return;
+        var p = j.progress || { stage: '', pct: 0 };
+        // Guard against stale/out-of-order responses regressing the display.
+        if (p.pct >= lastPct) {
+          lastPct = p.pct;
+          if (els.stage && p.stage) els.stage.textContent = p.stage;
+          if (els.pct) els.pct.textContent = p.pct + '%';
+          if (els.fill) els.fill.style.width = p.pct + '%';
+        }
+        if (els.log && typeof j.log_text === 'string') {
+          els.log.textContent = j.log_text;
+          els.log.scrollTop = els.log.scrollHeight;
+        }
+        if (j.status !== 'running') {
+          clearInterval(timer);
+          reportsFinishRun(j, els);
+        }
+      })
+      .catch(function () { inFlight = false; });
+  }, 1200);
+  return timer;
+}
+
+(function () {
+  // \u2500\u2500 Running-run banner (page loaded while a run started elsewhere is mid-flight) \u2500\u2500
+  var banner = document.getElementById('runningBanner');
+  if (!banner) return;
+  reportsPollProgress(banner.dataset.runId, {
+    stage:       document.getElementById('rbStage'),
+    pct:         document.getElementById('rbPct'),
+    fill:        document.getElementById('rbFill'),
+    log:         document.getElementById('rbLog'),
+    cancelBtn:   document.getElementById('rbCancelBtn'),
+    continueBtn: document.getElementById('rbContinueBtn'),
+  });
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Multi-line trend chart (delivered/status/missed/incoming per day) \u2500\u2500
+  var SERIES_DEFS = [
+    { key: 'delivered', label: 'Delivered',       color: '#6366f1' },
+    { key: 'stats',     label: 'Status',          color: '#f59e0b' },
+    { key: 'missed',    label: 'Missed Delivery', color: '#ef4444' },
+    { key: 'incoming',  label: 'Incoming',        color: '#22c55e' },
+  ];
+
+  function getPath(points) {
+    if (points.length < 2) return "";
+    var d = "M" + points[0][0] + "," + points[0][1];
+    for (var i = 0; i < points.length - 1; i++) {
+      var cp1x = points[i][0] + (points[i+1][0] - points[i][0]) / 2;
+      d += " C" + cp1x + "," + points[i][1] + " " + cp1x + "," + points[i+1][1] + " " + points[i+1][0] + "," + points[i+1][1];
+    }
+    return d;
+  }
+
+  function drawTrendChart(svgId, tipId, data) {
+    var svg = document.getElementById(svgId);
+    if (!svg || !data || !data.length) return;
+    var tip = document.getElementById(tipId);
+    var rect = svg.getBoundingClientRect();
+    var W = rect.width || 800, H = 220, pad = { l: 38, r: 16, t: 18, b: 28 };
+    var n = data.length;
+
+    var maxVal = 1;
+    data.forEach(function (r) {
+      SERIES_DEFS.forEach(function (s) { maxVal = Math.max(maxVal, r[s.key] || 0); });
+    });
+    maxVal = Math.ceil(maxVal * 1.15);
+
+    function px(i) { return pad.l + i * (W - pad.l - pad.r) / Math.max(n - 1, 1); }
+    function py(v) { return pad.t + (1 - v / maxVal) * (H - pad.t - pad.b); }
+
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    var g = '';
+
+    data.forEach(function (r, i) {
+      var x = px(i);
+      g += '<line x1="' + x + '" y1="' + pad.t + '" x2="' + x + '" y2="' + (H - pad.b) + '" stroke="currentColor" stroke-opacity="0.04" stroke-width="1"/>';
+    });
+
+    [0, 0.5, 1].forEach(function (t) {
+      var y = py(t * maxVal);
+      g += '<line x1="' + pad.l + '" y1="' + y + '" x2="' + (W - pad.r) + '" y2="' + y + '" stroke="currentColor" stroke-opacity="0.05" stroke-width="1"/>';
+      g += '<text x="' + (pad.l - 6) + '" y="' + (y + 3) + '" text-anchor="end" font-size="9" fill="currentColor" opacity="0.5">' + Math.round(t * maxVal) + '</text>';
+    });
+
+    SERIES_DEFS.forEach(function (s) {
+      var pts = data.map(function (r, i) { return [px(i), py(r[s.key] || 0)]; });
+      g += '<path d="' + getPath(pts) + '" fill="none" stroke="' + s.color + '" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>';
+    });
+
+    var step = Math.max(1, Math.floor(n / 6));
+    for (var i = 0; i < n; i += step) {
+      var d = new Date(data[i].date + 'T00:00:00');
+      var anchor = (i === 0) ? 'start' : (i >= n - step) ? 'end' : 'middle';
+      g += '<text x="' + px(i) + '" y="' + (H - 8) + '" text-anchor="' + anchor + '" font-size="9" fill="currentColor" opacity="0.5">' + d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }) + '</text>';
+    }
+
+    svg.innerHTML = g;
+
+    if (tip) {
+      svg.addEventListener('mousemove', function (e) {
+        var r = svg.getBoundingClientRect(), scaleX = W / r.width;
+        var mx = (e.clientX - r.left) * scaleX, closest = 0, best = Infinity;
+        data.forEach(function (row, i) { var dd = Math.abs(px(i) - mx); if (dd < best) { best = dd; closest = i; } });
+        var row = data[closest];
+        var dLabel = new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+        var html = '<div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid var(--card-border);padding-bottom:4px">' + dLabel + '</div>';
+        SERIES_DEFS.forEach(function (s) {
+          html += '<div style="color:' + s.color + ';display:flex;justify-content:space-between;gap:16px"><span>' + s.label + ':</span><b>' + (row[s.key] || 0) + '</b></div>';
+        });
+        tip.innerHTML = html;
+        tip.style.display = 'block';
+        var tx = px(closest) / scaleX;
+        tip.style.left = Math.min(tx + 12, r.width - 170) + 'px';
+        tip.style.top = '8px';
+      });
+      svg.addEventListener('mouseleave', function () { tip.style.display = 'none'; });
+    }
+  }
+
+  {% if range_mode %}
+  drawTrendChart('recoChartRange', 'recoChartRangeTip', {{ range_series | tojson }});
+  {% else %}
+  drawTrendChart('recoChartCurrent', 'recoChartCurrentTip', {{ current_series | tojson }});
+  drawTrendChart('recoChartLast', 'recoChartLastTip', {{ last_series | tojson }});
+  {% endif %}
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Run headless / draft-email / send-email toggles: remember the
+  // admin's choice across visits (each key defaults differently). A confirm
+  // dialog still guards the actual send regardless of whether it was
+  // remembered as on. \u2500\u2500
+  var TOGGLE_DEFAULTS = {
+    'opt-headless': { key: 'dailyReco.runHeadless', def: true },
+    'opt-email':    { key: 'dailyReco.generateEmails', def: false },
+    'opt-send':     { key: 'dailyReco.sendEmails', def: false },
+  };
+  Object.keys(TOGGLE_DEFAULTS).forEach(function (id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    var cfg = TOGGLE_DEFAULTS[id];
+    var stored = localStorage.getItem(cfg.key);
+    el.checked = stored === null ? cfg.def : stored === 'true';
+    el.addEventListener('change', function () {
+      localStorage.setItem(cfg.key, el.checked ? 'true' : 'false');
+    });
+  });
+  var headlessEl = document.getElementById('opt-headless');
+  var emailEl = document.getElementById('opt-email');
+  var sendEl = document.getElementById('opt-send');
+
+  // \u2500\u2500 Two run buttons: "Scrape + Run" vs "Run now" -- only present when
+  // show_trigger is true. Both post to the same endpoint, differing only in
+  // the scrape flag. \u2500\u2500
+  var scrapeRunBtn = document.getElementById('scrape-run-btn');
+  var runNowBtn = document.getElementById('run-now-btn');
+  var sendEmailsBtn = document.getElementById('send-emails-btn');  // only when a run exists today
+  if (!scrapeRunBtn || !runNowBtn) return;
+  var msg = document.getElementById('run-msg');
+
+  function setButtonsDisabled(disabled) {
+    scrapeRunBtn.disabled = disabled;
+    runNowBtn.disabled = disabled;
+    if (sendEmailsBtn) sendEmailsBtn.disabled = disabled;
+  }
+
+  function watchRun(runId) {
+    document.getElementById('triggerProgress').style.display = 'block';
+    if (headlessEl) headlessEl.disabled = true;
+    reportsPollProgress(runId, {
+      stage:       document.getElementById('tpStage'),
+      pct:         document.getElementById('tpPct'),
+      fill:        document.getElementById('tpFill'),
+      log:         document.getElementById('tpLog'),
+      cancelBtn:   document.getElementById('tpCancelBtn'),
+      continueBtn: document.getElementById('tpContinueBtn'),
+    });
+  }
+
+  function sendEmailsOnly() {
+    if (!window.confirm(
+      "This will SEND today's report emails to their live recipients using the reports already generated. Nothing is scraped or regenerated. Continue?"
+    )) return;
+    setButtonsDisabled(true);
+    msg.textContent = 'Sending emails...';
+    fetch('{{ base }}/daily-reco/send-emails', { method: 'POST' })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) {
+          msg.textContent = res.j.detail || 'Could not send emails.';
+          setButtonsDisabled(false);
+          return;
+        }
+        msg.textContent = '';
+        watchRun(res.j.run_id);
+      })
+      .catch(function () {
+        msg.textContent = 'Network error sending emails.';
+        setButtonsDisabled(false);
+      });
+  }
+
+  function trigger(scrape) {
+    if (sendEl && sendEl.checked) {
+      var ok = window.confirm(
+        'This will actually SEND all 4 report emails via Outlook to their live recipients -- not a draft. Continue?'
+      );
+      if (!ok) return;
+    }
+    setButtonsDisabled(true);
+    msg.textContent = 'Starting run...';
+
+    fetch('{{ base }}/daily-reco/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scrape: scrape,
+        headless: headlessEl ? headlessEl.checked : true,
+        email: emailEl ? emailEl.checked : false,
+        send: sendEl ? sendEl.checked : false,
+      })
+    })
+    .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+    .then(function (res) {
+      if (!res.ok) {
+        msg.textContent = res.j.detail || 'Could not start run.';
+        setButtonsDisabled(false);
+        return;
+      }
+      msg.textContent = '';
+      document.getElementById('triggerProgress').style.display = 'block';
+      if (headlessEl) headlessEl.disabled = true;
+
+      reportsPollProgress(res.j.run_id, {
+        stage:       document.getElementById('tpStage'),
+        pct:         document.getElementById('tpPct'),
+        fill:        document.getElementById('tpFill'),
+        log:         document.getElementById('tpLog'),
+        cancelBtn:   document.getElementById('tpCancelBtn'),
+        continueBtn: document.getElementById('tpContinueBtn'),
+      });
+    })
+    .catch(function () {
+      msg.textContent = 'Network error starting run.';
+      setButtonsDisabled(false);
+    });
+  }
+
+  scrapeRunBtn.addEventListener('click', function () { trigger(true); });
+  runNowBtn.addEventListener('click', function () { trigger(false); });
+  if (sendEmailsBtn) sendEmailsBtn.addEventListener('click', sendEmailsOnly);
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Admin: manage the standing Job ID exclusion list \u2500\u2500
+  var form = document.getElementById('exception-add-form');
+  if (!form) return;
+
+  var jobIdInput = document.getElementById('exception-job-id');
+  var noteInput  = document.getElementById('exception-note');
+  var msg        = document.getElementById('exception-msg');
+  var tableWrap  = document.getElementById('exception-table-wrap');
+  var tableBody  = document.querySelector('#exception-table tbody');
+  var emptyEl    = document.getElementById('exception-empty');
+
+  function wireRemove(btn) {
+    btn.addEventListener('click', function () {
+      var id = btn.dataset.id;
+      btn.disabled = true;
+      fetch('{{ base }}/daily-reco/exceptions/' + id + '/delete', { method: 'POST' })
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
+        .then(function () {
+          var row = tableBody.querySelector('tr[data-id="' + id + '"]');
+          if (row) row.remove();
+          if (!tableBody.children.length) {
+            tableWrap.style.display = 'none';
+            emptyEl.style.display = '';
+          }
+        })
+        .catch(function () {
+          btn.disabled = false;
+          msg.textContent = 'Could not remove that Job ID.';
+        });
+    });
+  }
+  tableBody.querySelectorAll('.exception-remove-btn').forEach(wireRemove);
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var jobId = jobIdInput.value.trim();
+    if (!jobId) return;
+    msg.textContent = '';
+
+    fetch('{{ base }}/daily-reco/exceptions/add', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ job_id: jobId, note: noteInput.value.trim() }),
+    })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) {
+        if (!res.ok) {
+          msg.textContent = res.j.detail || 'Could not add that Job ID.';
+          return;
+        }
+        var row = document.createElement('tr');
+        row.dataset.id = res.j.id;
+        row.innerHTML =
+          '<td></td><td></td><td>just now</td>' +
+          '<td><button type="button" class="reports-danger-link exception-remove-btn"></button></td>';
+        row.children[0].textContent = res.j.job_id;
+        row.children[1].textContent = res.j.note;
+        var removeBtn = row.querySelector('.exception-remove-btn');
+        removeBtn.dataset.id = res.j.id;
+        wireRemove(removeBtn);
+        tableBody.appendChild(row);
+        tableWrap.style.display = '';
+        emptyEl.style.display = 'none';
+
+        jobIdInput.value = '';
+        noteInput.value = '';
+      })
+      .catch(function () {
+        msg.textContent = 'Network error adding Job ID.';
+      });
+  });
+
+  // \u2500\u2500 Bulk add: paste many "job_id" / "job_id, note" lines at once \u2500\u2500
+  var bulkToggle = document.getElementById('exception-bulk-toggle');
+  var bulkPanel  = document.getElementById('exception-bulk-panel');
+  var bulkText   = document.getElementById('exception-bulk-text');
+  var bulkSubmit = document.getElementById('exception-bulk-submit');
+  var bulkMsg    = document.getElementById('exception-bulk-msg');
+
+  if (bulkToggle) {
+    bulkToggle.addEventListener('click', function () {
+      var showing = bulkPanel.style.display !== 'none';
+      bulkPanel.style.display = showing ? 'none' : '';
+      bulkToggle.textContent = showing ? 'Bulk add\u2026' : 'Hide bulk add';
+    });
+  }
+
+  if (bulkSubmit) {
+    bulkSubmit.addEventListener('click', function () {
+      var text = bulkText.value.trim();
+      if (!text) return;
+      bulkMsg.textContent = 'Adding\u2026';
+      bulkSubmit.disabled = true;
+
+      fetch('{{ base }}/daily-reco/exceptions/bulk-add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: text }),
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          bulkSubmit.disabled = false;
+          if (!res.ok) {
+            bulkMsg.textContent = res.j.detail || 'Could not add those Job IDs.';
+            return;
+          }
+          res.j.added.forEach(function (item) {
+            if (tableBody.querySelector('tr[data-id="' + item.id + '"]')) return; // already-excluded, unchanged
+            var row = document.createElement('tr');
+            row.dataset.id = item.id;
+            row.innerHTML =
+              '<td></td><td></td><td>just now</td>' +
+              '<td><button type="button" class="reports-danger-link exception-remove-btn"></button></td>';
+            row.children[0].textContent = item.job_id;
+            row.children[1].textContent = item.note;
+            var removeBtn = row.querySelector('.exception-remove-btn');
+            removeBtn.dataset.id = item.id;
+            wireRemove(removeBtn);
+            tableBody.appendChild(row);
+          });
+          if (res.j.added.length) {
+            tableWrap.style.display = '';
+            emptyEl.style.display = 'none';
+          }
+          bulkMsg.textContent = res.j.added.length + ' Job ID(s) processed.';
+          bulkText.value = '';
+        })
+        .catch(function () {
+          bulkSubmit.disabled = false;
+          bulkMsg.textContent = 'Network error adding Job IDs.';
+        });
+    });
+  }
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Admin: manage per-report email recipients (To/CC) \u2500\u2500
+  document.querySelectorAll('.reports-recipient-group').forEach(function (group) {
+    var kind = group.dataset.kind;
+    var form = group.querySelector('.reports-recipient-form');
+    var roleSel = group.querySelector('.reports-recipient-role');
+    var nameInput = group.querySelector('.reports-recipient-name');
+    var emailInput = group.querySelector('.reports-recipient-email');
+    var msg = group.querySelector('.reports-recipient-msg');
+    var tableWrap = group.querySelector('.table-scroll');
+    var tableBody = group.querySelector('.reports-recipient-table tbody');
+    var emptyEl = group.querySelector('.reports-recipient-empty');
+
+    function wireRemove(btn) {
+      btn.addEventListener('click', function () {
+        var id = btn.dataset.id;
+        btn.disabled = true;
+        fetch('{{ base }}/daily-reco/recipients/' + id + '/delete', { method: 'POST' })
+          .then(function (r) { return r.ok ? r.json() : Promise.reject(r); })
+          .then(function () {
+            var row = tableBody.querySelector('tr[data-id="' + id + '"]');
+            if (row) row.remove();
+            if (!tableBody.children.length) {
+              tableWrap.style.display = 'none';
+              emptyEl.style.display = '';
+            }
+          })
+          .catch(function () {
+            btn.disabled = false;
+            msg.textContent = 'Could not remove that recipient.';
+          });
+      });
+    }
+    tableBody.querySelectorAll('.reports-recipient-remove-btn').forEach(wireRemove);
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var email = emailInput.value.trim();
+      if (!email) return;
+      msg.textContent = '';
+
+      fetch('{{ base }}/daily-reco/recipients/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          report_kind: kind,
+          role: roleSel.value,
+          name: nameInput.value.trim(),
+          email: email,
+        }),
+      })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (!res.ok) {
+            msg.textContent = res.j.detail || 'Could not add that recipient.';
+            return;
+          }
+          var row = document.createElement('tr');
+          row.dataset.id = res.j.id;
+          row.innerHTML =
+            '<td></td><td></td><td></td>' +
+            '<td><button type="button" class="reports-danger-link reports-recipient-remove-btn">Remove</button></td>';
+          row.children[0].textContent = res.j.role.toUpperCase();
+          row.children[1].textContent = res.j.name;
+          row.children[2].textContent = res.j.email;
+          var removeBtn = row.querySelector('.reports-recipient-remove-btn');
+          removeBtn.dataset.id = res.j.id;
+          wireRemove(removeBtn);
+          tableBody.appendChild(row);
+          tableWrap.style.display = '';
+          emptyEl.style.display = 'none';
+
+          nameInput.value = '';
+          emailInput.value = '';
+        })
+        .catch(function () {
+          msg.textContent = 'Network error adding recipient.';
+        });
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 "Run reconciliation" card tabs (Run / Excluded Jobs / Email
+  // Recipients) -- last-active tab persists across sessions. \u2500\u2500
+  var TAB_KEY = 'dailyReco.activeCardTab';
+  var tabs = document.querySelectorAll('#rrTabs .rr-tab');
+  var panels = document.querySelectorAll('.rr-tab-panel');
+  if (!tabs.length) return;
+
+  function activate(tabName) {
+    var found = false;
+    tabs.forEach(function (t) {
+      var match = t.dataset.tab === tabName;
+      t.classList.toggle('active', match);
+      if (match) found = true;
+    });
+    panels.forEach(function (p) { p.classList.toggle('active', p.dataset.tab === tabName); });
+    return found;
+  }
+
+  var stored = localStorage.getItem(TAB_KEY);
+  if (!stored || !activate(stored)) activate('run');
+
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      activate(tab.dataset.tab);
+      localStorage.setItem(TAB_KEY, tab.dataset.tab);
+    });
+  });
+})();
+</script>
+
+<script>
+(function () {
+  // \u2500\u2500 Email Recipients: tab switching between the 4 report kinds \u2500\u2500
+  var tabs = document.querySelectorAll('#rcpTabs .rcp-tab');
+  var panels = document.querySelectorAll('.rcp-tab-panel');
+  tabs.forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      tabs.forEach(function (t) { t.classList.remove('active'); });
+      panels.forEach(function (p) { p.classList.remove('active'); });
+      tab.classList.add('active');
+      var panel = document.querySelector('.rcp-tab-panel[data-kind="' + tab.dataset.kind + '"]');
+      if (panel) panel.classList.add('active');
+    });
+  });
+})();
+</script>
+{% endblock %}

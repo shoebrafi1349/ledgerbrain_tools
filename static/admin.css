@@ -1,0 +1,318 @@
+/* admin.css -- Admin panel specific styles */
+/* Local hover shade -- no canonical equivalent in style.css */
+:root { --accent-hover: #4f46e5; }
+[data-theme="dark"] { --accent-hover: #818cf8; }
+/* -- Admin layout -- */
+/* -- Sidebar -- */
+.badge-count {
+    margin-left:auto; font-size:10px; font-weight:700;
+    padding:1px 6px; border-radius:999px;
+    background:rgba(99,102,241,.15); color:var(--accent);
+}
+/* -- Main content (admin panel body -- renamed to avoid conflict with base) -- */
+/* -- Stats -- */
+.stat-row { display:flex; gap:11px; flex-wrap:wrap; margin-bottom:22px; }
+/* -- Panels (scoped to admin page only -- .admin-grid is unique to admin.html) -- */
+/* -- Toolbar -- */
+/* -- Create user form -- */
+/* -- Buttons (scoped to admin panel -- .admin-grid is unique to admin.html) -- */
+/* -- Kebab (3-dot) menu -- */
+/* -- Badges -- */
+.badge { padding:2px 7px; border-radius:999px; font-size:11px; font-weight:700; text-transform:capitalize; }
+.badge-admin { background:rgba(220,38,38,.15);   color:#dc2626; }
+.badge-senior_manager { background:rgba(124,58,237,.15);  color:#7c3aed; }
+.badge-manager { background:rgba(29,78,216,.15);   color:#1d4ed8; }
+.badge-team_leader { background:rgba(3,105,161,.15);   color:#0369a1; }
+.badge-team_coach { background:rgba(8,145,178,.15);   color:#0891b2; }
+.badge-reviewer { background:rgba(4,120,87,.15);    color:#047857; }
+.badge-preparer { background:rgba(55,65,81,.15);    color:#374151; }
+.badge-user { background:rgba(99,102,241,.15);  color:var(--accent); }
+.badge-on { background:rgba(34,197,94,.15);  color:#22c55e; }
+.badge-off { background:rgba(239,68,68,.15);  color:#ef4444; }
+/* -- Device chip -- */
+/* -- Action badge -- */
+/* -- Pager -- */
+/* -- Message -- */
+.msg { padding:10px 14px; border-radius:8px; font-size:13px; font-weight:600; margin-bottom:14px; display:none; }
+.msg.ok { background:rgba(34,197,94,.12);  color:#22c55e; border:1px solid rgba(34,197,94,.3); }
+.msg.err { background:rgba(239,68,68,.12);  color:#ef4444; border:1px solid rgba(239,68,68,.3); }
+/* -- Drawer -- */
+.kv { display:flex; justify-content:space-between; align-items:center; padding:5px 0; border-bottom:1px solid rgba(99,102,241,.05); font-size:13px; }
+.kv .k { color:var(--text-secondary); font-size:12px; }
+.kv .v { font-weight:600; text-align:right; word-break:break-all; max-width:190px; }
+/* -- Modal -- */
+/* Slide Roll T -> B: https://codepen.io/ol-ivier/pen/VYPzYJo */
+.modal {
+    background:var(--card-bg); border:1px solid var(--card-border); border-radius:13px; padding:26px; width:370px; max-width:92vw;
+    transform:translate3d(0, -150%, 0) rotateX(90deg); transform-origin:top center;
+    transition:transform .7s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+.modal h3 { margin-bottom:14px; font-size:15px; }
+.modal input { width:100%; padding:10px 13px; border-radius:8px; border:1px solid var(--card-border); background:var(--bg); color:var(--text-primary); font-size:13px; margin-bottom:11px; box-sizing:border-box; }
+.modal input:focus { outline:none; border-color:var(--accent); }
+/* -- Reports-To custom picker -- */
+/* -- Empty state -- */
+.empty-state { text-align:center; padding:44px 20px; color:var(--text-secondary); }
+.empty-state .ei { font-size:36px; margin-bottom:10px; opacity:.35; }
+/* -- Table wrapper -- */
+/* =========================
+   INJECTED FROM ADMIN_SQL.HTML
+========================= */
+.sql-page {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px 20px;
+}
+.sql-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.sql-header h1 {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+.sql-page .sql-warning {
+  background: color-mix(in srgb, var(--accent, #6366f1) 15%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 50%, transparent);
+  color: var(--text-primary, #e2e8f0);
+  border-radius: 8px;
+  padding: 10px 16px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.sql-page .back-link {
+  font-size: 13px;
+  color: var(--accent, #6366f1);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+.sql-page .back-link:hover { background: var(--border-color, #334155); }
+.sql-page .sql-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 900px) {
+.sql-page .sql-grid { grid-template-columns: 1fr; }
+}
+.sql-page .card {
+  background: var(--card-bg, #1e293b);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 12px;
+  padding: 20px;
+}
+.sql-page .card-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-secondary, #94a3b8);
+  margin: 0 0 14px 0;
+}
+.sql-page textarea#sqlInput {
+  width: 100%;
+  height: 160px;
+  background: var(--bg, #0f172a);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 8px;
+  color: var(--text-primary, #e2e8f0);
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 13px;
+  line-height: 1.6;
+  padding: 12px;
+  resize: vertical;
+  box-sizing: border-box;
+  transition: border-color 0.15s;
+  outline: none;
+}
+.sql-page textarea#sqlInput:focus {
+  border-color: var(--accent, #6366f1);
+}
+.sql-page .btn-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.sql-page .btn {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  transition: opacity 0.15s, background 0.15s;
+}
+.sql-page .btn:hover { opacity: 0.85; }
+.sql-page .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.sql-page .btn-primary {
+  background: var(--accent, #6366f1);
+  color: #fff;
+}
+.sql-page .btn-secondary {
+  background: transparent;
+  color: var(--text-primary, #e2e8f0);
+  border: 1px solid var(--border-color, #334155);
+}
+.sql-page .btn-danger {
+  background: transparent;
+  color: #f87171;
+  border: 1px solid #f87171;
+}
+.sql-page .quick-queries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sql-page .quick-btn {
+  background: var(--bg, #0f172a);
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 6px;
+  color: var(--text-primary, #e2e8f0);
+  font-size: 12px;
+  padding: 8px 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sql-page .quick-btn:hover {
+  border-color: var(--accent, #6366f1);
+  background: color-mix(in srgb, var(--accent, #6366f1) 10%, transparent);
+}
+.sql-page .result-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.sql-page .result-badge {
+  background: color-mix(in srgb, var(--accent, #6366f1) 20%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent, #6366f1) 40%, transparent);
+  color: var(--accent, #6366f1);
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+}
+.sql-page .result-time {
+  font-size: 12px;
+  color: var(--text-secondary, #94a3b8);
+}
+.sql-page .table-wrap {
+  overflow-x: auto;
+  border-radius: 8px;
+  border: 1px solid var(--border-color, #334155);
+}
+.sql-page table.results-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.sql-page table.results-table thead th {
+  background: var(--bg, #0f172a);
+  color: var(--text-secondary, #94a3b8);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-color, #334155);
+  white-space: nowrap;
+}
+.sql-page table.results-table tbody td {
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-color, #334155);
+  color: var(--text-primary, #e2e8f0);
+  vertical-align: top;
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sql-page table.results-table tbody tr:last-child td {
+  border-bottom: none;
+}
+.sql-page table.results-table tbody tr:hover td {
+  background: color-mix(in srgb, var(--accent, #6366f1) 5%, transparent);
+}
+.sql-page .error-box {
+  background: color-mix(in srgb, #ef4444 15%, transparent);
+  border: 1px solid color-mix(in srgb, #ef4444 40%, transparent);
+  color: #fca5a5;
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 13px;
+  font-family: 'Courier New', Courier, monospace;
+}
+.sql-page .empty-state {
+  text-align: center;
+  padding: 40px 20px;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 13px;
+}
+.sql-page details.schema-block {
+  border: 1px solid var(--border-color, #334155);
+  border-radius: 6px;
+  margin-bottom: 8px;
+  overflow: hidden;
+}
+.sql-page details.schema-block summary {
+  background: var(--bg, #0f172a);
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--accent, #6366f1);
+  user-select: none;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sql-page details.schema-block summary::before {
+  content: '>';
+  font-size: 10px;
+  transition: transform 0.15s;
+}
+.sql-page details.schema-block[open] summary::before {
+  transform: rotate(90deg);
+}
+.sql-page details.schema-block .schema-body {
+  padding: 10px 12px;
+  font-size: 11px;
+  font-family: 'Courier New', Courier, monospace;
+  color: var(--text-secondary, #94a3b8);
+  line-height: 1.8;
+}
+.sql-page .spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--border-color, #334155);
+  border-top-color: var(--accent, #6366f1);
+  border-radius: 50%;
+  animation: spin 0.6s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}

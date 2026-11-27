@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block page_title %}Code Base{% endblock %}
+{% block page_title_sr %}Code Base{% endblock %}
+
+{% block head_extra %}
+<link rel="stylesheet" href="{{ base }}/static/admin_codebase.css">
+{% endblock %}
+
+{% block content %}
+<div class="cb-page-header">
+    <span class="cb-page-title">Code Base</span>
+    <span class="cb-refresh-info" id="cbLastUpdated">Loading...</span>
+    <button class="cb-refresh-btn" onclick="cbLoad()">&#8635; Refresh</button>
+</div>
+
+<div class="cb-grid" id="cbGrid">
+
+    <!-- 1. Codebase Structure -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">Codebase Structure</span>
+            <span class="cb-card-icon">&#128450;</span>
+        </div>
+        <div id="p-structure"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-structure-ts"></div>
+    </div>
+
+    <!-- 2. Route Health -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">Route Health (this app)</span>
+            <span class="cb-card-icon">&#128739;</span>
+        </div>
+        <div id="p-routes"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-routes-ts"></div>
+    </div>
+
+    <!-- 4. Database Stats -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">LedgerBrain Database Stats</span>
+            <span class="cb-card-icon">&#128452;</span>
+        </div>
+        <div id="p-db"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer cb-footer-actions" id="p-db-ts">
+            
+        </div>
+    </div>
+
+    <!-- 5. Review Activity -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">Review Activity</span>
+            <span class="cb-card-icon">&#128202;</span>
+        </div>
+        <div id="p-activity"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-activity-ts"></div>
+    </div>
+
+    <!-- 6. Active Users -->
+    <div class="cb-card">
+        <div class="cb-card-header">
+            <span class="cb-card-title">Active Users</span>
+            <span class="cb-card-icon">&#128101;</span>
+        </div>
+        <div id="p-users"><span class="cb-loading">loading...</span></div>
+        <div class="cb-footer" id="p-users-ts"></div>
+    </div>
+
+</div>
+
+<script>
+(function() {
+
+    function fmt(bytes) {
+        if (bytes < 0) return 'N/A';
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1048576) return (bytes/1024).toFixed(1) + ' KB';
+        return (bytes/1048576).toFixed(1) + ' MB';
+    }
+
+    function row(label, value, badge) {
+        var b = badge ? '<span class="cb-badge cb-badge-' + badge.cls + '">' + badge.text + '</span>' : '';
+        return '<div class="cb-stat-row"><span class="cb-stat-label">' + label + '</span>'
+             + '<span class="cb-stat-value">' + value + b + '</span></div>';
+    }
+
+    function tsNow() { return new Date().toLocaleTimeString(); }
+
+    function render(data) {
+        var now = tsNow();
+
+        // 1. Structure
+        var s = data.structure || {};
+        document.getElementById('p-structure').innerHTML =
+            row('Python files (app/)', s.app_total || 0) +
+            row('Rule files', s.rules || 0) +
+            row('BK review files', s.bookkeeping_review || 0) +
+            row('Estimator files', s.estimator || 0) +
+            row('Service files', s.services || 0) +
+            row('Templates', s.templates || 0) +
+            row('CSS files', s.css_files || 0);
+        document.getElementById('p-structure-ts').textContent = 'updated ' + now;
+
+        // 2. Routes
+        var rt = data.routes || {};
+        document.getElementById('p-routes').innerHTML =
+            row('Registered routes', rt.total || 0);
+        document.getElementById('p-routes-ts').textContent = 'updated ' + now;
+
+        // 4. DB
+        var db = data.db || {};
+        document.getElementById('p-db').innerHTML =
+            row('DB file', fmt(db.db_size_bytes)) +
+            row('WAL file', fmt(db.wal_size_bytes)) +
+            row('review_sessions', (db.review_sessions >= 0 ? db.review_sessions : 'N/A')) +
+            row('review_exceptions', (db.review_exceptions >= 0 ? db.review_exceptions : 'N/A')) +
+            row('users', (db.users >= 0 ? db.users : 'N/A')) +
+            row('estimator_sessions', (db.estimator_sessions >= 0 ? db.estimator_sessions : 'N/A')) +
+            row('audit_log', (db.audit_log >= 0 ? db.audit_log : 'N/A')) +
+            row('bookkeeping_review_sessions', (db.bk_review_sessions >= 0 ? db.bk_review_sessions : 'N/A'));
+        document.getElementById('p-db-ts').textContent = 'updated ' + now;
+
+        // 5. Activity
+        var ac = data.activity || {};
+        var lr = ac.last_review;
+        document.getElementById('p-activity').innerHTML =
+            row('Total reviews (all-time)', ac.total || 0) +
+            row('Last 7 days', ac.last_7d || 0) +
+            row('Last 30 days', ac.last_30d || 0) +
+            (lr ? row('Most recent', (String(lr.company || '--').replace(/</g,'&lt;')) + '<br><small>' + (lr.date || '') + '</small>') : '');
+        document.getElementById('p-activity-ts').textContent = 'updated ' + now;
+
+        // 6. Active users
+        var au = data.active_users || {};
+        var nameHtml = '';
+        if (au.names && au.names.length) {
+            nameHtml = '<div class="cb-names">'
+                + au.names.map(function(n){ return '<span class="cb-name-chip">' + String(n).replace(/</g,'&lt;') + '</span>'; }).join('')
+                + '</div>';
+        }
+        document.getElementById('p-users').innerHTML =
+            row('Online now (last 15 min)', au.count || 0) + nameHtml;
+        document.getElementById('p-users-ts').textContent = 'updated ' + now;
+
+        document.getElementById('cbLastUpdated').textContent = 'Last updated ' + new Date().toLocaleTimeString();
+    }
+
+    window.cbLoad = function() {
+        document.getElementById('cbLastUpdated').textContent = 'Refreshing...';
+        fetch('{{ base }}/admin/codebase/data', {headers: {'Accept': 'application/json'}})
+            .then(function(r){
+                if (!r.ok) return r.json().then(function(d){ throw new Error((d.detail || r.status)); });
+                return r.json();
+            })
+            .then(render)
+            .catch(function(e){
+                document.getElementById('cbLastUpdated').textContent = 'Error: ' + e.message;
+            });
+    };
+
+    cbLoad();
+    setInterval(cbLoad, 30000);
+})();
+</script>
+{% endblock %}

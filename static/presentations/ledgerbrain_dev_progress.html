@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LedgerBrain Development Progress</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  background: #d1d5db;
+  color: #111827;
+  overflow: hidden;
+}
+
+.presentation { width: 100vw; height: 100vh; position: relative; }
+
+/* -- Base slide */
+.slide {
+  width: 100%; height: 100%;
+  position: absolute; top: 0; left: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  display: flex; flex-direction: column;
+  background: #ffffff;
+  overflow: hidden;
+}
+.slide.active { opacity: 1; }
+.slide:not(.title-slide) { border-top: 5px solid #0c2340; }
+
+.slide-inner {
+  flex: 1;
+  display: flex; flex-direction: column;
+  padding: 16px 56px 14px;
+  overflow: hidden;
+}
+
+/* -- Title slide */
+.title-slide {
+  background: #0c2340;
+  justify-content: center; align-items: center; text-align: center;
+}
+.title-slide h1 {
+  font-size: 62px; font-weight: 700; color: #ffffff;
+  letter-spacing: -1.5px; margin-bottom: 18px; line-height: 1;
+}
+.title-slide .title-rule {
+  width: 60px; height: 3px; background: #3b82f6; margin: 0 auto 20px;
+}
+.title-slide .subtitle {
+  font-size: 17px; color: #93c5fd; font-weight: 400; margin-bottom: 6px;
+}
+.title-slide .date-range {
+  font-size: 14px; color: #bfdbfe; margin-top: 8px;
+}
+
+/* -- Headers */
+.slide-number {
+  font-size: 10px; color: #9ca3af; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 1px; margin-bottom: 5px;
+}
+h2 {
+  font-size: 24px; font-weight: 700; color: #0c2340;
+  margin-bottom: 3px; line-height: 1.2;
+}
+.subtitle {
+  font-size: 12.5px; color: #6b7280; margin-bottom: 8px;
+}
+h3 {
+  font-size: 12px; font-weight: 700; color: #0c2340;
+  text-transform: uppercase; letter-spacing: 0.6px;
+  border-bottom: 2px solid #e5e7eb; padding-bottom: 5px; margin-bottom: 8px;
+}
+
+/* -- Stat cards */
+.stat-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 10px; margin: 10px 0;
+}
+.stat-card {
+  background: #f8faff; border: 1px solid #e5e7eb;
+  border-left: 4px solid #0c2340; border-radius: 5px; padding: 12px 14px;
+}
+.stat-number {
+  font-size: 28px; font-weight: 700; color: #0c2340;
+  line-height: 1; margin-bottom: 4px;
+}
+.stat-label { font-size: 11px; color: #6b7280; line-height: 1.3; }
+
+/* -- Feature list */
+.feature-list { list-style: none; margin: 6px 0; }
+.feature-list li {
+  padding: 8px 14px; margin-bottom: 5px;
+  background: #f8faff; border-left: 3px solid #1d4ed8;
+  border-radius: 4px; font-size: 13px; line-height: 1.45; color: #374151;
+}
+.feature-list li strong { color: #0c2340; font-weight: 600; }
+.feature-list.green li { border-left-color: #16a34a; background: #f0fdf4; }
+.feature-list.amber li { border-left-color: #d97706; background: #fffbeb; }
+.feature-list.red li   { border-left-color: #dc2626; background: #fef2f2; }
+.feature-list.purple li { border-left-color: #7c3aed; background: #faf5ff; }
+
+/* -- Tables */
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 6px 0; }
+thead { background: #0c2340; }
+th {
+  padding: 9px 12px; text-align: left; font-weight: 600;
+  color: #ffffff; font-size: 11.5px; letter-spacing: 0.3px;
+}
+td { padding: 8px 12px; border-bottom: 1px solid #f1f5f9; color: #374151; }
+tr:nth-child(even) td { background: #f8faff; }
+tr:hover td { background: #eff6ff; }
+
+/* -- Highlight box */
+.highlight-box {
+  background: #f0f7ff; border: 1px solid #bfdbfe;
+  border-left: 4px solid #0c2340; border-radius: 5px; padding: 12px 18px; margin: 8px 0;
+}
+.highlight-box.green {
+  background: #f0fdf4; border-color: #bbf7d0; border-left-color: #16a34a;
+}
+.highlight-box.amber {
+  background: #fffbeb; border-color: #fde68a; border-left-color: #d97706;
+}
+
+/* -- Tags */
+.tag {
+  display: inline-block; padding: 4px 12px;
+  background: #eff6ff; border: 1px solid #bfdbfe;
+  border-radius: 4px; font-size: 11.5px; font-weight: 600; color: #1d4ed8;
+  margin-right: 6px; margin-bottom: 6px;
+}
+.tag.success { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.tag.warning { background: #fefce8; border-color: #fde68a; color: #b45309; }
+.tag.new     { background: #faf5ff; border-color: #e9d5ff; color: #7c3aed; }
+
+/* -- Two-column */
+.two-column { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin: 8px 0; }
+.three-column { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin: 8px 0; }
+
+/* -- Metric pills */
+.pill-row { display: flex; gap: 10px; margin: 8px 0; flex-wrap: wrap; }
+.pill {
+  display: flex; flex-direction: column;
+  background: #f8faff; border: 1px solid #e5e7eb;
+  border-top: 3px solid #0c2340; border-radius: 5px; padding: 9px 16px;
+  min-width: 90px;
+}
+.pill-num { font-size: 20px; font-weight: 700; color: #0c2340; line-height: 1; }
+.pill-lbl { font-size: 10px; color: #6b7280; line-height: 1.3; margin-top: 3px; }
+
+/* -- Bar chart */
+.bar-section {
+  background: #f8faff; border: 1px solid #e5e7eb; border-radius: 5px; padding: 9px 13px;
+}
+.bar-section-label {
+  font-size: 9.5px; color: #6b7280; font-weight: 700;
+  text-transform: uppercase; letter-spacing: 0.6px; margin-bottom: 7px;
+}
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+.bar-label { width: 108px; font-size: 10.5px; color: #374151; }
+.bar-track {
+  flex: 1; background: #e5e7eb; border-radius: 3px; height: 11px; overflow: hidden;
+}
+.bar-fill { height: 100%; border-radius: 3px; }
+.bar-value { font-size: 10px; font-weight: 700; color: #374151; width: 46px; text-align: right; }
+
+/* -- Scale cards */
+.scale-grid {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 6px; margin: 6px 0;
+}
+.scale-card {
+  background: #f8faff; border: 1px solid #e5e7eb;
+  border-top: 3px solid #0c2340; border-radius: 5px; padding: 8px 10px;
+}
+.scale-num { font-size: 17px; font-weight: 700; color: #0c2340; line-height: 1; }
+.scale-lbl { font-size: 9.5px; color: #6b7280; margin-top: 3px; line-height: 1.3; }
+
+/* -- Timeline */
+.timeline { margin: 6px 0; }
+.tl-item {
+  display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px;
+}
+.tl-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: #0c2340; margin-top: 3px; flex-shrink: 0;
+}
+.tl-dot.green  { background: #16a34a; }
+.tl-dot.blue   { background: #2563eb; }
+.tl-dot.amber  { background: #d97706; }
+.tl-dot.purple { background: #7c3aed; }
+.tl-dot.red    { background: #dc2626; }
+.tl-content { flex: 1; }
+.tl-label { font-size: 11px; font-weight: 700; color: #0c2340; margin-bottom: 1px; }
+.tl-desc  { font-size: 11.5px; color: #4b5563; line-height: 1.4; }
+
+/* -- Rule code badges */
+.rule-code {
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 10.5px; font-weight: 700; color: #1d4ed8;
+  background: #eff6ff; border: 1px solid #bfdbfe;
+  border-radius: 3px; padding: 2px 7px; display: inline-block; white-space: nowrap;
+}
+.rule-code.new   { background: #f0fdf4; border-color: #bbf7d0; color: #15803d; }
+.rule-code.fixed { background: #fefce8; border-color: #fde68a; color: #b45309; }
+
+/* -- Section label pill */
+.section-chip {
+  display: inline-block; padding: 3px 10px;
+  background: #0c2340; color: #ffffff;
+  border-radius: 12px; font-size: 10px; font-weight: 700;
+  letter-spacing: 0.5px; text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.section-chip.blue   { background: #1d4ed8; }
+.section-chip.green  { background: #15803d; }
+.section-chip.amber  { background: #b45309; }
+.section-chip.purple { background: #6d28d9; }
+.section-chip.red    { background: #b91c1c; }
+
+/* -- Controls */
+.controls {
+  position: fixed; bottom: 18px; right: 44px;
+  display: flex; gap: 10px; z-index: 1000;
+}
+.btn {
+  padding: 10px 24px; background: #0c2340; border: none;
+  color: #ffffff; border-radius: 5px; cursor: pointer;
+  font-size: 13px; font-weight: 600; letter-spacing: 0.3px;
+  transition: background 0.2s;
+}
+.btn:hover { background: #1d4ed8; }
+
+.progress-bar {
+  position: fixed; bottom: 0; left: 0; height: 3px;
+  background: #0c2340; transition: width 0.3s ease;
+}
+
+/* -- Slide counter */
+.slide-counter {
+  position: fixed; bottom: 22px; left: 44px;
+  font-size: 11px; color: #9ca3af; font-weight: 600;
+  letter-spacing: 0.5px; z-index: 1000;
+}
+</style>
+</head>
+<body>
+
+<div class="presentation">
+
+  <!-- ==== Slide 1: Title ================================================== -->
+  <div class="slide active title-slide">
+    <h1>LedgerBrain</h1>
+    <div class="title-rule"></div>
+    <p class="subtitle">Development Progress Report</p>
+    <p class="date-range">27 April &ndash; 8 June 2026 &nbsp;&middot;&nbsp; Releases 1.1.31 &rarr; 1.1.56</p>
+  </div>
+
+  <!-- ==== Slide 2: Sprint at a Glance ===================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">2 of 21</div>
+      <h2>6-Week Sprint at a Glance</h2>
+      <p class="subtitle">27 April &ndash; 8 June 2026 &mdash; 26 releases, 5 major feature areas, ~9k new lines</p>
+
+      <div class="stat-grid" style="margin-top:10px;">
+        <div class="stat-card"><div class="stat-number">26</div><div class="stat-label">Releases shipped</div></div>
+        <div class="stat-card"><div class="stat-number">5</div><div class="stat-label">Major feature areas</div></div>
+        <div class="stat-card"><div class="stat-number">87,911</div><div class="stat-label">Total lines of code</div></div>
+        <div class="stat-card"><div class="stat-number">38,280</div><div class="stat-label">Python source lines</div></div>
+      </div>
+
+      <div class="timeline" style="margin-top:10px;">
+        <div class="tl-item">
+          <div class="tl-dot"></div>
+          <div class="tl-content">
+            <div class="tl-label">Area 1 -- Audit Rules &amp; Code Quality (1.1.31 &rarr; 1.1.40, late Apr &ndash; 15 May)</div>
+            <div class="tl-desc">7 rule refinements, 2 new rules, P&L filter utility, full codebase audit -- 20 bugs fixed including 3 critical NameErrors, XSS, memory leak</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot blue"></div>
+          <div class="tl-content">
+            <div class="tl-label">Area 2 -- Bookkeeping Estimator Overhaul (1.1.36 &ndash; 1.1.48, May)</div>
+            <div class="tl-desc">Materiality tab, P&L/BS upload, 48-account AA panels with code-based auto-mapping, multi-GL widget, rule presets, session clone, In-House/Outside rate split</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot green"></div>
+          <div class="tl-content">
+            <div class="tl-label">Area 3 -- VAT Reconciliation Module (1.1.49 &ndash; 1.1.56, 26 May &ndash; 8 Jun)</div>
+            <div class="tl-desc">Full end-to-end GL vs HMRC reconciliation -- upload, configure, compute, drilldown popup, Excel export; Xero file dependency removed; per-quarter and totals-level drilldown</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot amber"></div>
+          <div class="tl-content">
+            <div class="tl-label">Area 4 -- People, Teams &amp; Roles (May)</div>
+            <div class="tl-desc">7-tier role system, Teams table, org chart, My Team dashboard, Team Workload this week, Org hierarchy Excel export</div>
+          </div>
+        </div>
+        <div class="tl-item">
+          <div class="tl-dot purple"></div>
+          <div class="tl-content">
+            <div class="tl-label">Area 5 -- UX Quality Pass &amp; Admin Tools (1 &ndash; 8 Jun)</div>
+            <div class="tl-desc">Tooltips, legends, filter chips, Glossary page, confirm dialogs, admin per-user file downloads, session auto-expiry, QOL pass across 18 templates</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 3: Codebase Scale ========================================= -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">3 of 21</div>
+      <h2>Codebase Scale</h2>
+      <p class="subtitle">From ~48k lines in April to 87,911 today -- 83% growth in 6 weeks</p>
+
+      <div class="scale-grid" style="margin-top:10px;">
+        <div class="scale-card"><div class="scale-num">87,911</div><div class="scale-lbl">Total lines of code</div></div>
+        <div class="scale-card"><div class="scale-num">38,280</div><div class="scale-lbl">Python source lines</div></div>
+        <div class="scale-card"><div class="scale-num">228</div><div class="scale-lbl">Python modules</div></div>
+        <div class="scale-card"><div class="scale-num">33</div><div class="scale-lbl">HTML templates</div></div>
+        <div class="scale-card"><div class="scale-num">34</div><div class="scale-lbl">Active audit rules</div></div>
+        <div class="scale-card"><div class="scale-num">70+</div><div class="scale-lbl">API endpoints</div></div>
+        <div class="scale-card"><div class="scale-num">7-tier</div><div class="scale-lbl">Role hierarchy</div></div>
+        <div class="scale-card"><div class="scale-num">JWT+bcrypt</div><div class="scale-lbl">Auth security</div></div>
+      </div>
+
+      <div class="bar-section" style="margin-top:8px;">
+        <div class="bar-section-label">Codebase Breakdown -- 87,911 Total Lines</div>
+        <div class="bar-row"><div class="bar-label">Python</div><div class="bar-track"><div class="bar-fill" style="width:43.5%;background:#0c2340;"></div></div><div class="bar-value">38,280</div></div>
+        <div class="bar-row"><div class="bar-label">Markdown / Docs</div><div class="bar-track"><div class="bar-fill" style="width:15.7%;background:#374151;"></div></div><div class="bar-value">13,841</div></div>
+        <div class="bar-row"><div class="bar-label">HTML Templates</div><div class="bar-track"><div class="bar-fill" style="width:26.8%;background:#1d4ed8;"></div></div><div class="bar-value">23,555</div></div>
+        <div class="bar-row"><div class="bar-label">CSS</div><div class="bar-track"><div class="bar-fill" style="width:13.9%;background:#15803d;"></div></div><div class="bar-value">12,235</div></div>
+      </div>
+
+      <div class="highlight-box" style="margin-top:8px; font-size:12px;">
+        <strong>Architecture:</strong> FastAPI + SQLAlchemy (SQLite WAL) + pandas + openpyxl + Jinja2.
+        Background SSE streaming for review runs. DB-backed job queue for BK Review uploads.
+        GitNexus graph index: 2,773 symbols, 8,721 relationships, 222 execution flows.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 4: Audit Rules -- New & Refined ============================ -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">4 of 21</div>
+      <span class="section-chip">Area 1 -- Audit Rules</span>
+      <h2>Audit Rules: New &amp; Refined</h2>
+      <p class="subtitle">2 new rules, 8 rule fixes, new P&L filter utility applied across all controls</p>
+
+      <table style="margin-top:8px; font-size:11.5px;">
+        <thead><tr><th style="width:37%;">Rule</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><td><span class="rule-code new">CTRL_CONTRA_ENTRY_CHECK</span></td><td>NEW -- Spend/Receive Money pairs with same gross amount but different account or VAT treatment within 35 days</td></tr>
+          <tr><td><span class="rule-code new">CTRL_KEYWORD_VAT_MISMATCH</span></td><td>NEW -- DVLA transactions must be Zero Rated; extensible keyword-to-VAT mapping; bank legs excluded</td></tr>
+          <tr><td><span class="rule-code new">CMP_CONTACT_VAT_DRIFT</span></td><td>NEW -- VAT rate drift vs prior year, intra-year inconsistency, VAT mispost detection (3 checks)</td></tr>
+          <tr><td><span class="rule-code fixed">CTRL_DUPLICATE_TRANSACTION</span></td><td>Monthly payroll, HMRC, pension, subscriptions recognised as recurring -- excluded from duplicate check</td></tr>
+          <tr><td><span class="rule-code fixed">CTRL_DUPLICATE_DOCUMENT</span></td><td>Third strategy: Invoice No + Gross Amount cross-vendor (same invoice under different supplier name)</td></tr>
+          <tr><td><span class="rule-code fixed">CTRL_VENDOR_PAYMENT_EXCEEDS_INVOICE</span></td><td>Compares against sum of all invoices in 90-day window, not just the most recent one</td></tr>
+          <tr><td><span class="rule-code fixed">CMP_CONTACT_ACCOUNT_DRIFT</span></td><td>Rewritten: row-level (one flag per new code per contact), no aggregation, all P&L types</td></tr>
+          <tr><td><span class="rule-code fixed">CTRL_POSSIBLE_PREPAYMENT</span></td><td>"accrual" removed; extended to leasing, charitable spend, DVLA, annual certificates; vectorised</td></tr>
+          <tr><td><span class="rule-code fixed">CY_PAYROLL_FREQUENCY_ANOMALY</span></td><td>Check 2 added: same employee paid twice in one calendar month via Spend Money</td></tr>
+        </tbody>
+      </table>
+
+      <div class="highlight-box" style="margin-top:10px; font-size:12px;">
+        <strong>New utility:</strong> <code style="font-size:11px;">app/utils/account_utils.py</code> -- <code>is_pl_account()</code> / <code>filter_pl_rows()</code> shared across 7+ rules. Balance Sheet control legs now systematically excluded from all P&L-scoped checks. Rule keyword lists surfaced on the /rules page under "How this rule works."
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 5: Full Code Audit ======================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">5 of 21</div>
+      <span class="section-chip">Area 1 -- Code Quality</span>
+      <h2>Full Codebase Audit &amp; Fix Pass</h2>
+      <p class="subtitle">Read-every-file review across 160 Python files, 27 templates, 37 rules -- 20 findings fixed</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Critical Bugs Fixed</h3>
+          <ul class="feature-list red" style="font-size:12px;">
+            <li><strong>C1 -- NameError on every Excel export:</strong> ~50 calls to <code>makemake_fill()</code> fixed to <code>make_fill()</code> across 3 files; every journal report, estimator, and bulk export was crashing at runtime</li>
+            <li><strong>C2 -- VAT inconsistency check never ran:</strong> early return in vendor drift rule blocked Step 9 for datasets with no period-over-period drift</li>
+            <li><strong>C3 -- B6 bank task silently broken:</strong> duplicate <code>get_applicable()</code> definition; second shadowed first</li>
+            <li><strong>S3 -- XSS via Companies House API:</strong> unescaped API title strings in onclick removed; replaced with <code>data-*</code> attributes + event delegation</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Bugs, Performance &amp; Duplicates</h3>
+          <ul class="feature-list amber" style="font-size:12px;">
+            <li><strong>B1 -- Memory leak:</strong> SSE progress dicts (<code>_review_progress/done/errors</code>) were never purged on client disconnect</li>
+            <li><strong>B2 -- N+1 query:</strong> admin login/logout duration replaced from per-login query loop to 2 bulk queries + bisect pairing</li>
+            <li><strong>P0 -- Team page JSON parse:</strong> <code>json.loads(results_json)</code> per session replaced with <code>rules_fired_json.split("|")</code></li>
+            <li><strong>P1 -- Bulk estimator N+1:</strong> per-company calibration queries batched into one <code>IN</code> query</li>
+            <li><strong>D1-D12 -- Dead code / duplicates:</strong> 12 confirmed duplicate code blocks removed; unused imports, constants, and helpers cleaned up</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 6: Bookkeeping Estimator -- Core ========================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">6 of 21</div>
+      <span class="section-chip blue">Area 2 -- Bookkeeping Estimator</span>
+      <h2>Bookkeeping Estimator: Core Upgrades</h2>
+      <p class="subtitle">From a flat single-rate tracker to a full multi-rate, multi-source preparation tool</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>New Features</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Materiality tab</strong> -- auto-populates Revenue, Total Assets, Net Assets, PBT from uploaded P&L/BS; calculates lower/higher thresholds with &pound; values; all editable and auto-saved; GL transaction modal with Excel export</li>
+            <li><strong>New Period clone</strong> -- one button copies a session to the next period; all settings carried across, transaction counts cleared</li>
+            <li><strong>In House / Outside split</strong> -- sessions tagged as in-house or outsourced; each task has independent inhouse and outside Mins/Unit rates; planner shows the right column automatically</li>
+            <li><strong>B1 two-rate model</strong> -- "Each PDF Statement" (5 min) and "No-statement" (2 min) now independently editable (was hardcoded)</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Performance Architecture</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Background job + SSE progress:</strong> upload spawns a background thread; DB-backed job/draft tracking; progress bar 0-100%; results page now loads with all tabs pre-populated</li>
+            <li><strong>8 min &rarr; 10s processing:</strong> vectorised <code>_compute_counts</code>, concurrent GL Review + Data Health via ThreadPoolExecutor, header detection from in-memory DataFrame (no openpyxl round-trip)</li>
+            <li><strong>Pickle-first file loading:</strong> uploaded files parsed once and cached; all downstream operations read from the stable snapshot</li>
+            <li><strong>Period auto-suggest:</strong> entering Year End auto-fills the last complete calendar quarter for Period From/To</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="highlight-box" style="margin-top:8px; font-size:12px;">
+        <strong>Access expanded:</strong> BK Review and Cost Estimator (single/history/Companies House) are now open to all authenticated users, not just managers. Bulk Estimator remains admin-only.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 7: Bookkeeping Estimator -- Account Mapping =============== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">7 of 21</div>
+      <span class="section-chip blue">Area 2 -- Account Analysis</span>
+      <h2>Account Analysis: 48 Accounts, Smart Auto-Mapping</h2>
+      <p class="subtitle">From a flat 26-entry text input to 5 colour-coded collapsible panels with code-based pre-fill</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Configure Page -- AA Section</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>P&L + Balance Sheet upload:</strong> upload Xero P&L/BS alongside the GL; LedgerBrain reads real account names and drives the dropdowns from them</li>
+            <li><strong>5 collapsible category panels:</strong> Revenue &amp; Direct Costs (200-399), Expenses &amp; Overheads (400-599), Assets (600-799), Liabilities (800-899), Equity (900-999); Expand All / Collapse All</li>
+            <li><strong>Multi-GL dropdown widget:</strong> pick from P&L/BS accounts; add multiple per category; N/A checkbox excludes a category entirely from the report</li>
+            <li><strong>Code-based auto-fill:</strong> accounts 200-202 &rarr; Sales Revenue; 416 &rarr; Depreciation; 479 &rarr; Employers NI; 482 &rarr; Pensions; 825/826 &rarr; PAYE/NIC -- mapped automatically on upload</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Status Chips &amp; Unmapped Panel</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Unmapped GL Accounts panel:</strong> collapsible panel lists every P&L/BS account not assigned to any AA bucket, grouped by P&L vs BLS; live-updates as mappings change</li>
+            <li><strong>Bottom-bar status chips:</strong> "AA BUCKETS MAPPED (X/48)" turns green when complete; "GL UNMAPPED (Y)" chip hidden when zero</li>
+            <li><strong>48 standard accounts:</strong> expanded from 26 to 48 -- added Depreciation, Interest Paid, Corp Tax, Prepayments, Fixed Assets, Accruals, Credit Card, PAYE/NIC, Suspense, Loan, Share Capital, Retained Earnings, Dividends</li>
+            <li><strong>Pipe-separated multi-GL matching:</strong> AA service splits mappings on "|" so one category can match multiple GL account names simultaneously</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 8: Bookkeeping Estimator -- Excel + Drilldown ============= -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">8 of 21</div>
+      <span class="section-chip blue">Area 2 -- BK Excel &amp; Drilldowns</span>
+      <h2>Bookkeeping Estimator: Excel Export &amp; Transaction Drilldowns</h2>
+      <p class="subtitle">Full multi-sheet Excel report; click-through transaction popups on key task rows</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Excel Export (5 Sheets)</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Tracker sheet:</strong> task_performed-aware column layout (IH / OT / both); section subtotals; colour-coded by applicable status; Auto/Manual source badge</li>
+            <li><strong>P&L and Balance Sheet sheets:</strong> prior year / movement / % columns when PY data present</li>
+            <li><strong>GL Review sheet:</strong> category headers, check summary rows with checkmark/warning status, severity colour fills, drilldown detail rows</li>
+            <li><strong>Data Health sheet:</strong> health score KPI row, category groups, check and detail rows</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Transaction Drilldown Modals</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>AR7 Invoice Breaks:</strong> click the count cell to see the specific invoice-sequence gaps that triggered the flag</li>
+            <li><strong>AR10 / AP14:</strong> volume anomaly rows with contact, amount, and date detail</li>
+            <li><strong>AP12 Duplicate Bills:</strong> side-by-side duplicate bill pairs with reference and amount</li>
+            <li><strong>AP5 DHL/UPS:</strong> courier GL rows matching the pattern -- up to 50 rows per session</li>
+            <li><strong>Auto-revert source badge:</strong> editing a value back to the auto-computed figure automatically resets the badge from "Manual" to "Auto Fetch"</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="highlight-box" style="margin-top:8px; font-size:12px;">
+        <strong>Estimator history rework:</strong> sessions now grouped by company name in collapsible sections with a filter box and a Hours column for year-on-year comparison at a glance.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 9: VAT Reconciliation -- Module Overview ================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">9 of 21</div>
+      <span class="section-chip green">Area 3 -- VAT Reconciliation</span>
+      <h2>VAT Reconciliation Module</h2>
+      <p class="subtitle">End-to-end: HMRC QE files &rarr; configure &rarr; GL vs HMRC reconciliation &rarr; drilldown &rarr; Excel export</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>What it does</h3>
+          <ul class="feature-list green" style="font-size:12px;">
+            <li><strong>Upload 1-5 HMRC QE files:</strong> parser reads period dates and all 9 VAT boxes (Boxes 1-9) from the fixed HMRC cell layout; supports any quarter ordering</li>
+            <li><strong>Linked to the GL Review:</strong> launched via "Start VAT Reco" button on the exceptions page; inherits company name, year end, and GL data from the parent session</li>
+            <li><strong>Configure:</strong> Standard or FRS (with rate), Cash or Accrual, year-end, current VAT period -- basis auto-detected from the HMRC file</li>
+            <li><strong>Side-by-side reconciliation:</strong> HMRC vs Books per quarter; Turnover, Output VAT, Input VAT, Net Due; variance flags in red/amber/green badges</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Technical highlights</h3>
+          <ul class="feature-list green" style="font-size:12px;">
+            <li><strong>Derives Books-side from GL parquet:</strong> VAT control account (AA code 820) sourced from the same GL already uploaded for the journal review -- no separate Xero VAT file needed</li>
+            <li><strong>Source-based classifier:</strong> Payable Invoice/Spend Money/Payable CN &rarr; input; Receivable Invoice/Receive Money/Receivable CN &rarr; output; Manual Journal/Adjustment &rarr; sign-based</li>
+            <li><strong>Turnover Reconciliation bridge:</strong> AA code 200/260 mapped accounts with fallback to Account Type</li>
+            <li><strong>VAT T-account:</strong> Dr/Cr formula verified against reference workbook; B/f from prior excluded quarters only</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 10: VAT Reco -- Accuracy & Drilldown ====================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">10 of 21</div>
+      <span class="section-chip green">Area 3 -- VAT Drilldown</span>
+      <h2>VAT Reco: Accuracy Pass &amp; Transaction Drilldown</h2>
+      <p class="subtitle">Click any Diff badge to see the exact GL rows behind the variance -- with Excel export</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Accuracy Fixes (v1.1.50)</h3>
+          <ul class="feature-list amber" style="font-size:12px;">
+            <li><strong>GL sign convention fixed:</strong> <code>_net_amount()</code> now negates Xero Net column (Debit-Credit &rarr; Credit-Debit) giving correct Books-side signs</li>
+            <li><strong>Period filter bug fixed:</strong> all prior quarters now shown when a current period is configured (was limited to 1 quarter)</li>
+            <li><strong>Duplicate dedup bug fixed:</strong> Journal ID added to the business key; same-amount same-day duplicate invoices from different journals (e.g. Sussex Partnership INV-1394/1395) were silently collapsed</li>
+            <li><strong>Xero VAT upload removed:</strong> Books-side VAT derived directly from parent GL parquet; one less file to upload; HMRC payment matching now scoped to VAT control account only</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Drilldown Popup (v1.1.55/56)</h3>
+          <ul class="feature-list green" style="font-size:12px;">
+            <li><strong>Per-quarter drilldown:</strong> click any Diff-row badge to see the HMRC summary row + Books GL rows for that quarter and metric in a popup modal</li>
+            <li><strong>Cross-quarter totals drilldown:</strong> the Totals footer row carries the same clickable badges; opens a popup with ALL transactions across ALL quarters for that metric</li>
+            <li><strong>Excel export from popup:</strong> 13-column styled workbook with HMRC row (blue), zebra rows, freeze panes, auto-filter -- ready to send to the CA firm</li>
+            <li><strong>Reconciles to the penny:</strong> popup totals guaranteed to match the engine's cached cell values; smoke-tested across 5 quarters x 4 metrics on a real session</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="highlight-box green" style="margin-top:8px; font-size:12px;">
+        <strong>Real-world impact (B&S Medical):</strong> Turnover variance of &pound;25,757 (10.8%). Before the drilldown: open GL in Excel, filter to date range, group by account, reconcile manually -- tens of minutes. After: click the red badge &rarr; popup shows 81 Books rows + 5 HMRC rows. Two clicks instead of an hour.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 11: VAT Reco -- Excel Export ============================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">11 of 21</div>
+      <span class="section-chip green">Area 3 -- VAT Excel</span>
+      <h2>VAT Reconciliation: Excel Export</h2>
+      <p class="subtitle">Styled 5-sheet workbook -- ready for client delivery or HMRC query response</p>
+
+      <table style="margin-top:10px; font-size:12px;">
+        <thead><tr><th style="width:26%;">Sheet</th><th>Contents</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Sheet 1 -- HMRC Summary</strong></td><td>All uploaded HMRC QE files, period labels, Boxes 1-9 values, payment/refund rows</td></tr>
+          <tr><td><strong>Sheet 2 -- Books Summary</strong></td><td>Per-quarter Books-side figures derived from GL: Turnover, Output VAT, Input VAT, Net Due with source breakdown</td></tr>
+          <tr><td><strong>Sheet 3 -- Reconciliation</strong></td><td>Side-by-side HMRC vs Books per quarter; Diff column; colour-coded flags (red/amber/green based on %/&pound; thresholds)</td></tr>
+          <tr><td><strong>Sheet 4 -- Turnover Bridge</strong></td><td>Turnover Reconciliation: GL sales per AA mapping, adjustments, reconciles to HMRC Box 6</td></tr>
+          <tr><td><strong>Sheet 5 -- VAT T-Account</strong></td><td>Dr/Cr T-account with opening B/f from prior periods, per-quarter postings, closing balance</td></tr>
+        </tbody>
+      </table>
+
+      <div class="highlight-box" style="margin-top:10px; font-size:12px;">
+        <strong>Drilldown exports:</strong> each transaction drilldown popup also has a separate "Export to Excel" link -- <code>VAT_Drilldown_{metric}_{period}.xlsx</code> -- a one-sheet styled workbook with the 13-column transaction table for that metric. The totals drilldown gives a single workbook with every transaction across every quarter.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 12: People & Teams ======================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">12 of 21</div>
+      <span class="section-chip amber">Area 4 -- People &amp; Teams</span>
+      <h2>People, Teams &amp; Org Hierarchy</h2>
+      <p class="subtitle">7-tier role system, team structure, org chart, manager dashboards</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Role System &amp; Hierarchy</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>7-tier RBAC:</strong> admin / senior_manager / manager / team_leader / team_coach / reviewer / preparer; replaces the previous 3-tier system</li>
+            <li><strong>Teams table:</strong> <code>team_leader_id</code> + <code>team_coach_id</code> FKs with circular FK guard; <code>reporting_to_id</code> self-referential on users</li>
+            <li><strong>Org hierarchy Excel export:</strong> Sheet 1 -- indented tree; Sheet 2 -- by team; available from admin panel</li>
+            <li><strong>User sync script:</strong> <code>sync_users_from_excel.py</code> -- idempotent import from User_List.xlsx; 230 role updates, 139 users inserted, 14 teams created, 371 hierarchy links set in one run</li>
+          </ul>
+        </div>
+        <div>
+          <h3>My Team Dashboard</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Hero banner:</strong> team name, members, reviews, rows, flags, avg flag rate for the month</li>
+            <li><strong>KPI cards:</strong> No Activity 7+ Days (amber alert), Companies Reviewed, Avg Flag Rate, Members (with pulse dot)</li>
+            <li><strong>Daily SVG line chart:</strong> 30-day review activity for the team subtree (includes indirect reports via <code>reporting_to_id</code> traversal)</li>
+            <li><strong>Workload This Week card:</strong> per-member horizontal bars for last 7 days -- reviews, rows, companies, flags</li>
+            <li><strong>Org Chart modal:</strong> CSS tree with expand/collapse per node; Export PDF button</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 13: UX Quality Pass ======================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">13 of 21</div>
+      <span class="section-chip purple">Area 5 -- UX Quality</span>
+      <h2>UX Quality Pass: Tooltips, Legends &amp; Accessibility</h2>
+      <p class="subtitle">5-phase sweep across 18 templates -- no new features, just clarity and usability</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>New Shared Primitives</h3>
+          <ul class="feature-list purple" style="font-size:12px;">
+            <li><strong>Info icon tooltips:</strong> CSS-only hover/focus tooltips (<code>.info-icon</code> + <code>.info-tip</code>); added to 40+ UI labels across 18 templates -- KPI cards, column headers, rate inputs, AA badges</li>
+            <li><strong>Legend components:</strong> <code>.legend</code> + <code>.mini-badge</code> macros; flag-rate band legends on dashboard, exceptions, and client trend pages</li>
+            <li><strong>Confirm dialogs:</strong> <code>window.ledgerConfirm()</code> Promise helper replaces all native <code>confirm()</code> calls (8 sites across admin, BK estimator, history); shows consequence text with optional danger flag</li>
+            <li><strong>Loading spinner:</strong> <code>.is-loading</code> class on Configure Run and Recalc buttons; <code>.loading-spinner</code> CSS animation</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Pages &amp; Features</h3>
+          <ul class="feature-list purple" style="font-size:12px;">
+            <li><strong>Glossary page (<code>/glossary</code>):</strong> 27 terms across 4 sections (Core / Accounting &amp; VAT / Badges &amp; status / Thresholds); searchable with JS empty-state; linked from the site footer</li>
+            <li><strong>Filter chips on All Rules tab:</strong> All / Fired / No flags / Not run with live counts; "High risk only" toggle on Rule Breakdown table</li>
+            <li><strong>Sticky table headers:</strong> <code>.table-sticky-head</code> applied to VAT reco main table, bulk results, and BK estimator</li>
+            <li><strong>Copy improvements:</strong> "✓ N HMRC files uploaded" success badge; CSV format hints; step-progress labels "Step 1 of 2" / "Step 2 of 2"; clearer empty-state copy across results, exceptions, and dashboard pages</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 14: Admin Tools & Session Lifecycle ====================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">14 of 21</div>
+      <span class="section-chip purple">Area 5 -- Admin Tools</span>
+      <h2>Admin Tools &amp; Session Lifecycle</h2>
+      <p class="subtitle">Per-user file downloads, session auto-expiry, maintenance panel, audit logging</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Per-User File Downloads</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>User Activity page revamped:</strong> now shows three side-by-side tables -- Journal Reviews, Bookkeeping Reviews, VAT Reconciliations -- with per-row download icons</li>
+            <li><strong>GL downloads as Excel zip:</strong> <code>/admin/review-sessions/{id}/download</code> returns a zip containing <code>GL_CY.xlsx</code> (+ <code>GL_PY.xlsx</code> when present) rebuilt from the stored parquet; no parquet tooling needed</li>
+            <li><strong>BK + VAT downloads:</strong> <code>/admin/bk-sessions/{id}/download</code> and <code>/admin/vat-sessions/{id}/download</code> zip the original uploaded files</li>
+            <li><strong>Audit logged:</strong> every download records who pulled which file; 404 when session missing, 410 when file no longer on disk</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Session Lifecycle</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Auto-expiry after 365 days:</strong> <code>_session_cleanup_loop()</code> async task runs daily; deletes GL + linked VAT sessions and removes files from disk</li>
+            <li><strong>Maintenance panel:</strong> "Run Cleanup Now" button in the admin sidebar for immediate cleanup on demand</li>
+            <li><strong>PY parquet persisted:</strong> background review now saves both <code>cy.parquet</code> and <code>py.parquet</code> to the stable dir; prior-year data survives the upload cache eviction and is available for VAT reco re-runs and admin downloads</li>
+            <li><strong>Naming fix:</strong> reviewed entities are consistently called "companies" throughout -- "client" only used for the CA firm context</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 15: GL Review -- Naming & UI ============================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">15 of 21</div>
+      <h2>General Ledger Review: Naming &amp; UI Improvements</h2>
+      <p class="subtitle">Consistent naming, real-time progress, instant re-runs, entity drill-down, rule feedback</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Naming Consistency Pass</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>"Journal Review" &rarr; "General Ledger Review":</strong> nav, browser title, hero heading, home tile updated across all templates</li>
+            <li><strong>"Cost Estimator" / "Hours Estimator" &rarr; "Bookkeeping Estimator (Preparation)":</strong> ~28 UI strings across 8 templates</li>
+            <li><strong>"Bookkeeping Preparation Est." &rarr; "BK Review Estimator":</strong> nav dropdown, page titles, hero headings</li>
+            <li><strong>URL slugs unchanged:</strong> paths (<code>/process</code>, <code>/cost-estimator</code>) preserved for backward compatibility this round</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Review Pipeline Enhancements</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>Real-time SSE progress bar:</strong> shows which rule is running and % complete during review run; no more blank wait</li>
+            <li><strong>Instant re-runs:</strong> "Re-run Review" button re-uses the stable parquet snapshot -- no file re-upload needed</li>
+            <li><strong>Entity drill-down:</strong> click any vendor or account name on the exceptions page to see all flags raised against that entity across all rules in one view</li>
+            <li><strong>Rule feedback:</strong> Agree/Disagree/N/A per exception; persists to DB; used for future rule tuning</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="highlight-box" style="margin-top:8px; font-size:12px;">
+        <strong>Executive Summary Excel:</strong> exported report now includes a professional Executive Summary sheet with KPIs and donut charts, and a Vendor Reconciliation sheet showing CY vs LY spend for top 10 vendors.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 16: Rule Presets & Dashboard ============================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">16 of 21</div>
+      <h2>Rule Presets, Dashboard Filter &amp; Session Clone</h2>
+      <p class="subtitle">Workflow shortcuts that save reviewers minutes on every session</p>
+
+      <div class="three-column" style="margin-top:8px;">
+        <div>
+          <h3>Rule Presets</h3>
+          <ul class="feature-list" style="font-size:11.5px;">
+            <li><strong>Save preset:</strong> name your current rule mode + group selection; stored per-user in <code>rule_presets</code> table</li>
+            <li><strong>Apply preset:</strong> one click loads saved rule mode and group checkboxes; useful for "Standard VAT client" or "Full period-end review" templates</li>
+            <li><strong>Delete preset:</strong> ownership-gated; shows on the Configure Review page in a compact preset bar</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Dashboard Filter</h3>
+          <ul class="feature-list" style="font-size:11.5px;">
+            <li><strong>100-session history:</strong> dashboard now shows the last 100 sessions (was 10)</li>
+            <li><strong>Client search box:</strong> type any part of company name, date, or preparer to instantly filter the sessions table</li>
+            <li><strong>Flag-rate legend:</strong> band legend on the user table (Clean / Watch / High Risk) with info-icons on each label</li>
+          </ul>
+        </div>
+        <div>
+          <h3>BK Session Clone</h3>
+          <ul class="feature-list" style="font-size:11.5px;">
+            <li><strong>"New Period" button:</strong> creates a ready copy of any BK Review session for the next accounting period</li>
+            <li><strong>Carries forward:</strong> all settings, task config, applicable flags, and Mins/Unit rates</li>
+            <li><strong>Clears:</strong> transaction counts and period dates only -- fill in fresh figures without re-configuring from scratch</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="highlight-box" style="margin-top:8px; font-size:12px;">
+        <strong>Estimator history revamped:</strong> sessions grouped by company in collapsible sections; filter box for company search; Hours column added for year-on-year comparison. BK router split into 5 sub-modules (router_utils, router_pages, router_upload, router_session, router_compute) to improve maintainability.
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 17: Stability & Bug Fixes ================================= -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">17 of 21</div>
+      <h2>Stability, Unicode &amp; Data Quality Fixes</h2>
+      <p class="subtitle">Several non-obvious bugs fixed that were silently corrupting data or crashing users</p>
+
+      <table style="margin-top:10px; font-size:12px;">
+        <thead><tr><th style="width:40%;">Issue</th><th>Fix</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Prior-year reviews crashing</strong> (v1.1.53)</td><td>Stale reference to disabled <code>ContactPostingConsistencyRule</code> in <code>JournalEngine.__init__</code> -- only fired when PY file was uploaded; removed</td></tr>
+          <tr><td><strong>Xero P&L total rows all 0</strong></td><td><code>_recompute_from_accounts()</code> -- Xero exports formulas as 0; sum recomputed from account rows in two passes (revenue, COGS, overhead, net assets)</td></tr>
+          <tr><td><strong>Balance Sheet all zeros</strong></td><td>Xero BS double-column structure (headers in col A, names in col B) detected and handled in <code>parse_pl_from_file()</code></td></tr>
+          <tr><td><strong>Summary rows inflating rule counts</strong></td><td><code>parse_file_bytes()</code> now strips rows whose first column starts with "Total" or "Net Movement" at parse time</td></tr>
+          <tr><td><strong>Materiality modal "[object Object]"</strong></td><td>For loss-making companies (negative PBT), threshold calculation used negative value; <code>Math.abs()</code> applied in both bounds</td></tr>
+          <tr><td><strong>251-file Unicode cleanup</strong></td><td>Em dashes, curly quotes, ellipsis replaced with ASCII equivalents across all .py/.html/.css/.md files; Git subprocess encoding set to UTF-8</td></tr>
+          <tr><td><strong>Codebase admin 500 on auth expiry</strong></td><td><code>_wants_json()</code> helper returns JSONResponse instead of HTML error when Accept header is <code>application/json</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==== Slide 18: Performance Summary ==================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">18 of 21</div>
+      <h2>Performance Improvements</h2>
+      <p class="subtitle">Vectorisation, batched queries, concurrent tasks -- measurable gains across the stack</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Bookkeeping Review Upload</h3>
+          <ul class="feature-list green" style="font-size:12px;">
+            <li><strong>8 min &rarr; 10s processing time:</strong> GL Review + Data Health now run concurrently via ThreadPoolExecutor; was sequential</li>
+            <li><strong><code>_compute_counts</code> fully vectorised:</strong> ~330 lines of <code>iterrows</code>/<code>apply</code> replaced with boolean mask composition on pre-computed lowercase Series; no row-level Python loops remain</li>
+            <li><strong>Header detection:</strong> eliminated openpyxl write/re-read round-trip per sheet; detection now works directly from the already-parsed DataFrame</li>
+            <li><strong>Pickle-first loading:</strong> files parsed once at upload; all downstream steps read from the same cached snapshot</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Backend-wide Optimisations</h3>
+          <ul class="feature-list green" style="font-size:12px;">
+            <li><strong>GL Review vectorised:</strong> all 11 per-row checks rewritten as <code>str.contains</code> boolean masks; was 12 separate <code>iterrows</code> passes</li>
+            <li><strong>Team page:</strong> <code>json.loads(results_json)</code> per session replaced with <code>rules_fired_json.split("|")</code> -- no JSON parse at scale</li>
+            <li><strong>Bulk estimator N+1 fixed:</strong> per-company calibration queries batched into a single <code>IN</code> query</li>
+            <li><strong>Admin login duration:</strong> N+1 per-login query loop replaced with 2 bulk queries + <code>bisect.bisect_right</code> pairing</li>
+            <li><strong>18 template imports removed:</strong> <code>from app.main import templates</code> in route bodies replaced with <code>request.app.state.templates</code></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 19: Current App State ===================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">19 of 21</div>
+      <h2>Current App State (v1.1.56)</h2>
+      <p class="subtitle">What is live and working as of 8 June 2026</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>General Ledger Review</h3>
+          <ul class="feature-list" style="font-size:11.5px;">
+            <li>CY journal required + PY, P&L, BS optional; 34 active rules + 6 PY/CMP when PY provided</li>
+            <li>Background SSE run with real-time rule progress</li>
+            <li>Instant re-run from stable parquet snapshot</li>
+            <li>Entity drill-down; rule feedback (Agree/Disagree/N/A)</li>
+            <li>Excel: 5-sheet report with Executive Summary + Vendor Reconciliation</li>
+          </ul>
+          <h3 style="margin-top:10px;">VAT Reconciliation</h3>
+          <ul class="feature-list green" style="font-size:11.5px;">
+            <li>1-5 HMRC QE files; Standard/FRS + Cash/Accrual</li>
+            <li>Per-quarter + totals-level drilldown popups with Excel export</li>
+            <li>5-sheet styled Excel workbook</li>
+            <li>Auto-expiry of sessions after 365 days (daily background task)</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Bookkeeping Estimator</h3>
+          <ul class="feature-list" style="font-size:11.5px;">
+            <li>Single + bulk ZIP; materiality tab; P&L/BS auto-population</li>
+            <li>In House / Outside rate split; B1 two-rate model</li>
+            <li>New Period clone; session history by company</li>
+            <li>48-account AA panels with code-based auto-mapping</li>
+            <li>Transaction drilldown modals (AR7/AR10/AP12/AP14/AP5)</li>
+          </ul>
+          <h3 style="margin-top:10px;">Platform</h3>
+          <ul class="feature-list" style="font-size:11.5px;">
+            <li>7-tier RBAC; My Team dashboard + Org chart; Workload This Week</li>
+            <li>Dashboard: 100-session history with search; rule presets</li>
+            <li>Glossary page; info-icon tooltips; filter chips; confirm dialogs</li>
+            <li>Admin: per-user file downloads (GL/BK/VAT); session cleanup; audit log</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 21: Upcoming Work ========================================= -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">20 of 21</div>
+      <h2>Upcoming Work</h2>
+      <p class="subtitle">Next priorities based on current gaps and user feedback</p>
+
+      <div class="two-column" style="margin-top:8px;">
+        <div>
+          <h3>Short-term</h3>
+          <ul class="feature-list" style="font-size:12px;">
+            <li><strong>AA Excel panels for 22 new codes:</strong> extend <code>AccountAnalysisService</code> with <code>AccountConfig</code> entries for the new codes (416-970) so they generate sheets in the report Excel</li>
+            <li><strong>VAT T-account in web UI:</strong> surface <code>balance_cf</code> Dr-Cr table on the VAT Reco results page (data already stored)</li>
+            <li><strong>URL slugs rename:</strong> migrate <code>/process</code> &rarr; <code>/gl-review</code>, <code>/cost-estimator</code> &rarr; <code>/bookkeeping-estimator</code>, etc. to match the new naming</li>
+            <li><strong>Report Delivery card:</strong> wire up the auto-email feature behind the hidden Section 5 card</li>
+          </ul>
+        </div>
+        <div>
+          <h3>Medium-term</h3>
+          <ul class="feature-list amber" style="font-size:12px;">
+            <li><strong>More VAT rule keywords:</strong> extend <code>CTRL_KEYWORD_VAT_MISMATCH</code> beyond DVLA -- MOT, road fund licence, blocked input categories</li>
+            <li><strong>Calibration for new BK tasks:</strong> actual hours data needed for tasks added in the recent pass to tune Mins/Unit defaults</li>
+            <li><strong>Postgres migration path:</strong> SQLite WAL is suitable for intranet scale; a migration path to Postgres would allow real column drops (e.g. deprecated <code>xero_file_json</code>) and multi-node deployment</li>
+            <li><strong>Secure SECRET_KEY setup:</strong> production deployment should use a proper key rotation; document the env var setup in SETUP.md</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==== Slide 22: Closing =============================================== -->
+  <div class="slide">
+    <div class="slide-inner">
+      <div class="slide-number">21 of 21</div>
+      <h2>Summary</h2>
+      <p class="subtitle">6 weeks, 26 releases, 5 major feature areas delivered</p>
+
+      <div class="stat-grid" style="margin-top:12px;">
+        <div class="stat-card"><div class="stat-number">34</div><div class="stat-label">Active audit rules (3 new this sprint)</div></div>
+        <div class="stat-card"><div class="stat-number">87,911</div><div class="stat-label">Lines of code (+83% from April)</div></div>
+        <div class="stat-card"><div class="stat-number">10s</div><div class="stat-label">BK Review processing (was 8 min)</div></div>
+        <div class="stat-card"><div class="stat-number">0</div><div class="stat-label">Critical crashes remaining</div></div>
+      </div>
+
+      <div class="highlight-box green" style="margin-top:14px;">
+        <strong style="font-size:14px;">Key deliverables this sprint</strong>
+        <ul style="margin-top:8px; padding-left:20px; font-size:12.5px; line-height:1.8;">
+          <li>Full VAT Reconciliation module -- HMRC upload through to per-transaction drilldown and Excel export</li>
+          <li>Bookkeeping Estimator fully overhauled -- materiality, AA account panels, multi-GL mapping, drilldowns, In-House/Outside rates</li>
+          <li>20 bugs fixed from a full codebase audit -- including 3 critical NameErrors that were crashing every Excel export</li>
+          <li>7-tier role system, Teams, Org chart, My Team dashboard with workload view</li>
+          <li>UX quality pass across 18 templates -- tooltips, legends, confirm dialogs, Glossary page</li>
+          <li>Admin file downloads, session auto-expiry, per-user activity view across all three review modules</li>
+        </ul>
+      </div>
+
+      <div style="text-align:center; margin-top:16px; color:#9ca3af; font-size:11px; letter-spacing:0.5px;">
+        LedgerBrain &nbsp;&middot;&nbsp; v1.1.56 &nbsp;&middot;&nbsp; 8 June 2026 &nbsp;&middot;&nbsp; http://ledgerbrain.asckps.in
+      </div>
+    </div>
+  </div>
+
+</div><!-- /presentation -->
+
+<!-- Slide counter -->
+<div class="slide-counter" id="slideCounter">1 / 22</div>
+
+<!-- Nav controls -->
+<div class="controls">
+  <button class="btn" onclick="changeSlide(-1)">&#8592; Prev</button>
+  <button class="btn" onclick="changeSlide(1)">Next &#8594;</button>
+</div>
+
+<!-- Progress bar -->
+<div class="progress-bar" id="progressBar" style="width: 4.76%;"></div>
+
+<script>
+const slides = document.querySelectorAll('.slide');
+const total = slides.length;
+let current = 0;
+
+function showSlide(n) {
+  slides[current].classList.remove('active');
+  current = (n + total) % total;
+  slides[current].classList.add('active');
+  document.getElementById('progressBar').style.width = ((current + 1) / total * 100) + '%';
+  document.getElementById('slideCounter').textContent = (current + 1) + ' / ' + total;
+}
+
+function changeSlide(dir) { showSlide(current + dir); }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === ' ') { e.preventDefault(); changeSlide(1); }
+  if (e.key === 'ArrowLeft'  || e.key === 'ArrowUp')                    { e.preventDefault(); changeSlide(-1); }
+  if (e.key === 'Home') showSlide(0);
+  if (e.key === 'End')  showSlide(total - 1);
+});
+</script>
+</body>
+</html>

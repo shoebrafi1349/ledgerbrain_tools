@@ -1,0 +1,18 @@
+# databases
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+# secrets
+.env
+# logs
+*.log
+logs/
+# runtime data
+app_data/
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/

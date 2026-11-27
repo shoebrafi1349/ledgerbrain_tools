@@ -1,0 +1,57 @@
+/* =========================
+   THEME VARIABLES
+   Single source of truth for all design tokens.
+   Loaded before style.css on every page.
+========================= */
+
+:root {
+  --bg: #f8faff;
+  --bg-secondary: #f1f5ff;
+  --card-bg: #ffffff;
+  --card-border: rgba(99,102,241,0.12);
+  --card-shadow: 0 4px 24px rgba(99,102,241,0.08), 0 1px 4px rgba(0,0,0,0.04);
+  --text-primary: #0f172a;
+  --text-secondary: #64748b;
+  --accent: #6366f1;
+  --accent-glow: rgba(99,102,241,0.25);
+  --accent-subtle: rgba(99,102,241,0.08);
+  --border-glass: rgba(99,102,241,0.12);
+  --glass-bg: rgba(255,255,255,0.8);
+  --grid-color: rgba(99,102,241,0.04);
+  --orb-opacity: 0.12;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  /* Elevated surfaces / hovers / generic border. Previously undefined, so every
+     var(--surface-1, #1a1f2e) etc. fell back to a DARK value even in light mode
+     (unreadable modals, invisible borders). Defined here so they flip properly. */
+  --surface-1: #f1f5ff;
+  --surface-2: rgba(99,102,241,0.04);
+  --card-hover: rgba(99,102,241,0.06);
+  --border-color: rgba(15,23,42,0.10);
+}
+
+[data-theme="dark"] {
+  --bg: #050c1a;
+  --bg-secondary: #0a1628;
+  --card-bg: #0d1626;
+  --card-border: rgba(99,102,241,0.15);
+  --card-shadow: 0 0 40px rgba(99,102,241,0.08), 0 20px 60px rgba(0,0,0,0.5);
+  --text-primary: #f0f4ff;
+  --text-secondary: #8892a4;
+  --accent: #6366f1;
+  --accent-glow: rgba(99,102,241,0.35);
+  --accent-subtle: rgba(99,102,241,0.12);
+  --border-glass: rgba(99,102,241,0.15);
+  --glass-bg: rgba(13,22,38,0.9);
+  --grid-color: rgba(99,102,241,0.03);
+  --orb-opacity: 0.45;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  /* Dark values match the historical hardcoded fallbacks so dark mode is unchanged. */
+  --surface-1: #1a1f2e;
+  --surface-2: rgba(255,255,255,0.02);
+  --card-hover: rgba(255,255,255,0.04);
+  --border-color: rgba(255,255,255,0.08);
+}

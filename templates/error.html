@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block page_title %}Error{% endblock %}
+
+{% block content %}
+<div class="error-wrap">
+    <h2>{{ status_code }}</h2>
+    <p>{{ message }}</p>
+    {% if error_id %}<p>Error ID: ERR-{{ error_id }}</p>{% endif %}
+    <p><a href="/home">Back to LedgerBrain</a></p>
+</div>
+{% endblock %}
