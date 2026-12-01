@@ -1,0 +1,201 @@
+/* Dashboard pieces (KPI strip, panels, tabs, scroll table) used by the Daily Reco page.
+   Copied from the LedgerBrain exceptions stylesheet when the tools app was split out. */
+
+.kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 14px;
+    margin-bottom: 24px;
+}
+.kpi-card {
+    background: linear-gradient(180deg, #ffffff, #f8faff);
+    border: 1px solid rgba(99,102,241,0.1);
+    box-shadow: 0 4px 20px rgba(99,102,241,0.07), inset 0 1px 0 rgba(255,255,255,0.8);
+    border-radius: 14px;
+    padding: 20px 18px 16px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+[data-theme="dark"] .kpi-card {
+    background: linear-gradient(180deg, rgba(20,25,45,0.97), rgba(12,16,30,0.97));
+    border: 1px solid rgba(255,255,255,0.05);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.kpi-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 12px 32px rgba(99,102,241,0.15), inset 0 1px 0 rgba(255,255,255,0.8);
+}
+[data-theme="dark"] .kpi-card:hover {
+    box-shadow: 0 16px 48px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.kpi-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    border-radius: 14px 14px 0 0;
+}
+.kpi-card.blue::before   { background: linear-gradient(90deg, #3b82f6, #6366f1); }
+.kpi-card.red::before    { background: linear-gradient(90deg, #ef4444, #f97316); }
+.kpi-card.green::before  { background: linear-gradient(90deg, #22c55e, #16a34a); }
+.kpi-card.amber::before  { background: linear-gradient(90deg, #f59e0b, #d97706); }
+.kpi-card.purple::before { background: linear-gradient(90deg, #8b5cf6, #6366f1); }
+
+.kpi-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 10px;
+}
+.kpi-value {
+    font-size: 2rem;
+    font-weight: 800;
+    background: linear-gradient(135deg, #0f172a, #6366f1);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    line-height: 1;
+    letter-spacing: -0.03em;
+}
+[data-theme="dark"] .kpi-value {
+    background: linear-gradient(135deg, #f0f4ff, #a5b4fc);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+.kpi-sub {
+    font-size: 11px;
+    color: var(--text-secondary);
+    margin-top: 6px;
+    opacity: 0.8;
+}
+
+/*  Two-column grid  */
+.dash-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    margin-bottom: 18px;
+}
+@media (max-width: 860px) { .dash-grid { grid-template-columns: 1fr; } }
+
+/*  Panels  */
+.panel {
+    background: linear-gradient(180deg, #ffffff, #f8faff);
+    border: 1px solid rgba(99,102,241,0.1);
+    box-shadow: 0 4px 20px rgba(99,102,241,0.07), inset 0 1px 0 rgba(255,255,255,0.8);
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+}
+.panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(99,102,241,0.4), transparent);
+}
+[data-theme="dark"] .panel {
+    background: linear-gradient(180deg, rgba(20,25,45,0.97), rgba(12,16,30,0.97));
+    border: 1px solid rgba(255,255,255,0.05);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.04);
+}
+.panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 18px;
+    border-bottom: 1px solid rgba(99,102,241,0.1);
+}
+[data-theme="dark"] .panel-header {
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+}
+.panel-header h3 {
+    margin: 0;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text-primary);
+    letter-spacing: -0.01em;
+}
+.panel-body { padding: 16px 18px; }
+
+.table-scroll {
+    overflow-x: auto; max-height: 480px; overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.table-scroll::-webkit-scrollbar { display: none; }
+
+.exc-tabs {
+    display: flex;
+    gap: 0;
+    border-bottom: 2px solid rgba(99,102,241,0.15);
+    margin-bottom: 22px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+}
+.exc-tabs::-webkit-scrollbar { display: none; }
+
+.exc-tab {
+    padding: 10px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    cursor: pointer;
+    border: none;
+    background: none;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -2px;
+    white-space: nowrap;
+    transition: color 0.2s, border-color 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+.exc-tab:hover { color: var(--text-primary); }
+.exc-tab.active {
+    color: #6366f1;
+    border-bottom-color: #6366f1;
+}
+[data-theme="light"] .exc-tab.active { color: #4338ca; border-bottom-color: #4338ca; }
+
+.exc-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: 99px;
+    font-size: 10px;
+    font-weight: 700;
+    background: rgba(239,68,68,0.15);
+    color: #f87171;
+}
+.exc-tab-badge.zero {
+    background: rgba(99,102,241,0.1);
+    color: #818cf8;
+}
+[data-theme="light"] .exc-tab-badge { background: #fdecea; color: #c0392b; }
+[data-theme="light"] .exc-tab-badge.zero { background: rgba(99,102,241,0.1); color: #6366f1; }
+
+.exc-tab-panel { display: none; }
+.exc-tab-panel.active { display: block; }
+
+/*  Pulse animation  */
+@keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    50%       { box-shadow: 0 0 0 8px rgba(239,68,68,0.12); }
+}
+.kpi-card.pulse-danger { animation: pulse-red 2.5s ease-in-out infinite; }
+.kpi-card.pulse-danger .kpi-value {
+    background: linear-gradient(135deg, #f87171, #ef4444);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
