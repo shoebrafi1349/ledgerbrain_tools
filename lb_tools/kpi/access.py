@@ -64,7 +64,17 @@ def map_user(user, persons):
     if not full:
         return None
     hits = [c for c, p in persons.items() if norm(p["name"]) == full]
-    return hits[0] if len(hits) == 1 else None
+    if len(hits) == 1:
+        return hits[0]
+    # HR names carry middle names ("Smeet Deepak Mehta") while LedgerBrain has "Smeet Mehta": match first and last word,
+    # among access holders only, and only when exactly one holder fits
+    t = full.split()
+    if len(t) >= 2:
+        hs = holders()
+        hits = [c for c, p in persons.items() if c in hs and (lambda n: len(n) >= 2 and n[0] == t[0] and n[-1] == t[-1])(norm(p["name"]).split())]
+        if len(hits) == 1:
+            return hits[0]
+    return None
 
 
 def build_viewer(user):
