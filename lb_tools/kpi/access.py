@@ -30,11 +30,15 @@ def norm(s):
     return re.sub(r"\s+", " ", re.sub(r"[^a-z0-9 ]", " ", (s or "").lower())).strip()
 
 
-def _override(username):
+def _override(username, fullname=""):
+    """kpi_access.csv: the 'username' column holds a LedgerBrain username OR the LedgerBrain display name
+    (compared without case, spaces or emoji), so a row can be added without knowing the username."""
+    u, fn = (username or "").strip().lower(), norm(fullname)
     try:
         with open(config.ACCESS_CSV, newline="", encoding="utf-8-sig") as f:
             for row in csv.DictReader(f):
-                if (row.get("username") or "").strip().lower() == (username or "").strip().lower() and (row.get("empcode") or "").strip():
+                key = (row.get("username") or "").strip()
+                if key and (row.get("empcode") or "").strip() and (key.lower() == u or (fn and norm(key) == fn)):
                     return row["empcode"].strip()
     except OSError:
         pass
@@ -57,7 +61,7 @@ def holders():
 
 def map_user(user, persons):
     """empcode of the KPI person this login is, or None."""
-    code = user.get("empcode") or _override(user.get("username"))
+    code = user.get("empcode") or _override(user.get("username"), user.get("fullname") or "")
     if code:
         return code if code in persons else None
     full = norm(user.get("fullname") or "")
