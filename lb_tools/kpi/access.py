@@ -85,6 +85,9 @@ def build_viewer(user):
     if config.ALLOWED_ROLES and user["role"] not in config.ALLOWED_ROLES and not user.get("admin"):
         raise NoAccess(user, "Your LedgerBrain account does not have access to the KPI tool. Ask an admin to grant it.")
     persons = data.all_persons()
+    # kpi_access.csv row with empcode "admin" gives a non-admin LedgerBrain login the KPI admin view (sees everyone)
+    if not user.get("admin") and (_override(user.get("username"), user.get("fullname") or "") or "").lower() == "admin":
+        user = {**user, "admin": True}
     if user.get("admin"):
         return {**user, "code": None, "level": "admin", "level_key": "admin", "visible": set(persons), "persons": persons}
     code = map_user(user, persons)
@@ -113,7 +116,7 @@ def nav_visible(lb_user):
         if isinstance(lb_user, dict):   # a KPI page: the viewer dict, access was already checked
             return True
         u = auth.to_user(lb_user)
-        if u["admin"]:
+        if u["admin"] or (_override(u.get("username"), u.get("fullname") or "") or "").lower() == "admin":
             return True
         persons = data.all_persons()
         code = map_user(u, persons)
