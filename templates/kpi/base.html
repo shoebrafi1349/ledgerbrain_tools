@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{# KPI wrapper inside LedgerBrain Tools (templates/kpi/base.html there). The outer base.html is the LedgerBrain Tools one:
+   its nav, theme, fonts and fetch() 401 handling. Pages fill the kcontent block. #}
+{% set active_page = 'kpi' %}
+{% block kactive %}people{% endblock %}
+{% block page_title %}{% block title %}KPI{% endblock %} - KPI{% endblock %}
+{% block head_extra %}<link rel="stylesheet" href="{{ base }}/static/kpi/kpi.css">{% endblock %}
+{% block content %}
+<div class="kpi-app">
+  {% set kact = self.kactive()|trim %}
+  <nav class="kpi-subnav" aria-label="KPI sections">
+    <a class="nav-link {% if kact == 'people' %}active{% endif %}" href="{{ kpi }}">My people</a>
+    <a class="nav-link {% if kact == 'rules' %}active{% endif %}" href="{{ kpi }}/rules">Rules</a>
+  </nav>
+  <div class="page-header">
+    <div>
+      <h2>{% block ktitle %}KPI{% endblock %}</h2>
+      <p>{% block ksub %}How your performance is measured{% endblock %}</p>
+    </div>
+    <div class="page-header-actions">{% block kactions %}{% endblock %}</div>
+  </div>
+  <div class="kpi-main">
+    {% block kcontent %}{% endblock %}
+  </div>
+  <footer class="foot">
+    <p>{% if meta %}Data as of {{ asof(meta) }}. {% endif %}How scores are worked out: see <a href="{{ kpi }}/rules">Rules</a>. Confidential: for one-to-one conversations only.</p>
+  </footer>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ base }}/static/kpi/kpi.js"></script>{% endblock %}

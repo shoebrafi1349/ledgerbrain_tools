@@ -1,0 +1,59 @@
+{% extends "kpi/base.html" %}
+{% block title %}Rules{% endblock %}
+{% block kactive %}rules{% endblock %}
+{% block ktitle %}Rules{% endblock %}
+{% block ksub %}How the scores are worked out{% endblock %}
+{% block kcontent %}
+<section class="card">
+  <ol class="steps">
+    <li><b>Monthly score.</b> Each parameter is rated 1 to 5 from its band. Rating x weight, added up, gives the score out of 5.</li>
+    <li><b>Parameters without data.</b> Their weight is shared across the others. A score is official only when at least half of the scorecard has data.</li>
+    <li><b>Bands.</b> {{ explain.BAND_NOTE }}</li>
+    <li><b>Performance band.</b> 4.50+ Exceptional, 3.50 to 4.49 Exceeds, 2.50 to 3.49 Meets, 1.50 to 2.49 Needs Improvement, below 1.50 Unsatisfactory.</li>
+    <li><b>Critical error rule.</b> A client rejection on the person's work in the month caps Internal Quality at 2.</li>
+    <li><b>Small samples.</b> Under 20 items in the month: last 3 months.</li>
+  </ol>
+</section>
+
+{% for card, wkey in [('Ad hoc', 'w_adhoc'), ('Dedicated (FT)', 'w_ft')] %}
+<section class="card">
+  <h2>Monthly weights: {{ card }}</h2>
+  <div class="scroll full"><table class="grid">
+    <thead><tr><th>Parameter</th>{% for r in roles %}<th class="num">{{ ROLE_LABEL[r] }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for k in explain.ORDER if k in meta[wkey] %}
+      <tr><td>{{ explain.NUMBER[k] }} {{ explain.LABEL[k] }}</td>{% for v in meta[wkey][k] %}<td class="num">{{ '%.0f'|format(v * 100) ~ '%' if v else '' }}</td>{% endfor %}</tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endfor %}
+
+<section class="card">
+  <h2>Rating bands</h2>
+  <table class="grid">
+    <thead><tr><th>Measure</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th></tr></thead>
+    <tbody>
+    {% for k, name in [('iq', 'Internal Quality (average score)'), ('iq_fresher', 'Internal Quality, new joinee'), ('cq', 'Client Quality, ad hoc (average TotalScore % of ratings received in the month)'), ('prod', 'Productivity'), ('otd', 'On-Time Delivery'), ('jkq', 'JKQ & Training'), ('fth', 'FT Hours Delivered')] %}
+      {% set b = meta.rec[k] %}
+      <tr><td>{{ name }}</td>
+        {% if b[0] == 'higher' %}{% for i in range(1, 5) %}<td>{{ '%g'|format(b[i] * 100) }}%+</td>{% endfor %}<td>below</td>
+        {% else %}<td>{{ b[1] }}</td>{% for i in range(2, 5) %}<td>up to {{ b[i] }}</td>{% endfor %}<td>over {{ b[4] }}</td>{% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Productivity method</h2>
+  <p>Productivity = billable hours / (billable + non-billable hours), from the timesheet lines booked against a job (ad hoc or FT) in the month. For TL, Manager and GM it covers the team and the person's own work; for a TC it covers the TC plus the TC's team (v11). The earlier method (working days x 8, ad hoc hours only on jobs delivered in the month) is parked and can be switched back.</p>
+  <p class="muted">Productivity rating bands are 90 / 85 / 80 / 70%.</p>
+</section>
+
+<section class="card">
+  <h2>Parameters explained</h2>
+  {% for k in explain.ORDER %}{% set t = explain.TEXT[k] %}
+    <h3>{{ explain.NUMBER[k] }} {{ explain.LABEL[k] }}</h3>
+    <p><b>Measures:</b> {{ t.measures }}</p><p><b>How:</b> {{ t.how }}</p><p class="muted"><b>Good to know:</b> {{ t.know }}</p>
+  {% endfor %}
+</section>
+{% endblock %}

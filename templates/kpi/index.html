@@ -1,0 +1,216 @@
+{% extends "kpi/base.html" %}
+{% block title %}My people{% endblock %}
+{% block ktitle %}My people: {{ mlong(month) }}{% endblock %}
+{% block ksub %}Viewing as {{ user.name }} ({{ user.level_label }}). You can see {{ user.count }} {{ 'person' if user.count == 1 else 'people' }}. Data as of {{ asof(meta) }}.{% endblock %}
+{% block kactions %}<form method="get" class="monthpick">
+  <label>Month
+    <select name="month" id="month">
+      {% for k in months %}<option value="{{ k }}" {% if k == month %}selected{% endif %}>{{ mlong(k) }}</option>{% endfor %}
+    </select>
+  </label>
+</form>{% endblock %}
+{% block kcontent %}
+<p class="confid">For one-to-one conversations. Do not share with the team.</p>
+<details class="help">
+  <summary>How to read this page</summary>
+  <ul>
+    <li><b>Score</b> is a number from 1 to 5 for the month. Higher is better. It is built from several areas such as quality, productivity and on-time delivery.</li>
+    <li><b>Band</b> is the label for the score: Exceptional, Exceeds, Meets, Needs Improvement or Unsatisfactory.</li>
+    <li><b>Official</b> means at least half of the scorecard has data, so the score and band are reliable. <b>Provisional</b> means less than half has data: use it as a guide only, there is no band.</li>
+    <li>The small line shows the last 6 months. A filled dot is official, a hollow dot is provisional.</li>
+    <li>The last column names the area with the lowest rating, a good starting point for the conversation. Open a name for the full one-to-one sheet.</li>
+  </ul>
+</details>
+{% if notes %}<ul class="notes">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+<div id="filterbar">
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Search by name" aria-label="Search people">
+    <button type="button" id="filters-btn" class="btn btn-secondary" aria-expanded="false" aria-controls="filters">Filters <span id="filters-n" class="badge" hidden>0</span></button>
+    <label class="sortlbl">Sort
+      <select id="sortsel">
+        <option value="score:asc">Lowest score first</option>
+        <option value="score:desc">Highest score first</option>
+        <option value="name:asc">Name A to Z</option>
+        <option value="roleord:asc">Role, then team</option>
+      </select>
+    </label>
+    <details class="menu" id="dl-menu">
+      <summary class="btn btn-primary">Download</summary>
+      <div class="menu-pop">
+        <button type="button" id="export-btn" class="menu-item">This list as shown (Excel)</button>
+        <button type="submit" form="export-all-form" class="menu-item" title="One sheet per month">Everyone I can see, all months (Excel)</button>
+        {% if team_leads %}
+        <form class="teampick" method="get" action="{{ kpi }}/export/team">
+          <label>A team
+            <select name="code">{% for c, n, size in team_leads %}<option value="{{ c }}">{{ n }} ({{ size }} people)</option>{% endfor %}</select>
+          </label>
+          <input type="hidden" name="month" value="{{ month }}">
+          <button type="submit" class="menu-item">Download this team (Excel)</button>
+        </form>
+        {% endif %}
+        <p class="muted small">One person: open their name, then use Download Excel.</p>
+      </div>
+    </details>
+    <span id="count" class="muted"></span>
+  </div>
+  <section class="filters" id="filters" hidden>
+    {% set groups = [
+        ('role', 'Role', roles_present),
+        ('card', 'Work', [('adhoc', 'Ad hoc'), ('ft', 'FT')]),
+        ('team', 'Team', teams_present),
+        ('tl', 'TL', tls_present),
+        ('mgr', 'Manager', mgrs_present),
+        ('status', 'Status', statuses_present),
+        ('band', 'Band', bands_present)] %}
+    {% for key, label, opts in groups %}
+    <details class="ms" data-key="{{ key }}">
+      <summary><span class="ms-label">{{ label }}</span>: <span class="ms-val">All</span></summary>
+      <div class="ms-pop">
+        {% if opts|length > 8 %}<input class="ms-search" type="search" placeholder="Find...">{% endif %}
+        <div class="ms-actions"><button type="button" data-act="all">All</button><button type="button" data-act="none">Clear</button></div>
+        {% for val, text in opts %}
+        <label><input type="checkbox" value="{{ val }}"><span class="ms-t">{{ text }}</span><span class="ms-n"></span></label>
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+    <div class="rng" id="score-wrap">
+      <label for="smin">Score</label>
+      <input type="number" min="1" max="5" step="0.1" id="smin" placeholder="min">
+      <input type="number" min="1" max="5" step="0.1" id="smax" placeholder="max">
+    </div>
+    <details class="ms" id="pr">
+      <summary><span class="ms-label">Parameter rating</span>: <span class="ms-val" id="pr-val">Any</span></summary>
+      <div class="ms-pop pr-pop">
+        <div id="pr-list"></div>
+        <div class="pr-foot">
+          <button type="button" id="pr-add" class="linkbtn">+ add condition</button>
+        </div>
+      </div>
+    </details>
+    <label class="chk" id="both-lbl"><input type="checkbox" id="both"> Ad hoc and FT both</label>
+    <button type="button" id="clear-all" class="linkbtn">Clear all filters</button>
+  </section>
+  <div id="chips" class="chips"></div>
+</div>
+<section id="totals" class="totals" aria-label="Summary of the people shown">
+  <div class="tot"><span class="tot-n" id="tot-people">0</span><span class="tot-l">People</span></div>
+  <div class="tot"><span class="tot-n" id="tot-avg">-</span><span class="tot-l">Average score<br><span class="small">official scores only</span></span></div>
+  <div class="tot"><span class="tot-n"><span id="tot-official">0</span> / <span id="tot-prov">0</span></span><span class="tot-l">Official / provisional</span></div>
+  <div class="tot-bands">
+    <span class="band b5">Exceptional <b data-band-cnt="Exceptional">0</b></span>
+    <span class="band b4">Exceeds <b data-band-cnt="Exceeds">0</b></span>
+    <span class="band b3">Meets <b data-band-cnt="Meets">0</b></span>
+    <span class="band b2">Needs Improvement <b data-band-cnt="Needs Improvement">0</b></span>
+    <span class="band b1">Unsatisfactory <b data-band-cnt="Unsatisfactory">0</b></span>
+  </div>
+</section>
+<details id="spread" class="spread">
+  <summary>How ratings are spread across the people shown</summary>
+  <p id="spread-empty" class="spread-empty" hidden>No ratings for the current filter</p>
+  <table id="spread-table">
+    <thead>
+      <tr>
+        <th>Parameter</th>
+        <th class="num"><span class="band b5">5</span></th>
+        <th class="num"><span class="band b4">4</span></th>
+        <th class="num"><span class="band b3">3</span></th>
+        <th class="num"><span class="band b2">2</span></th>
+        <th class="num"><span class="band b1">1</span></th>
+        <th class="num">n</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% set spread_rows = [
+          ('band', 'Overall band'),
+          ('iq', 'Internal Quality'),
+          ('cq', 'Client Quality'),
+          ('prod', 'Productivity'),
+          ('otd', 'On-Time'),
+          ('sla', 'SLA'),
+          ('fth', 'FT Hours'),
+          ('jkq', 'JKQ'),
+          ('tfm', 'Team Feedback Meetings')] %}
+      {% for key, label in spread_rows %}
+      <tr data-param="{{ key }}">
+        <td>{{ label }}</td>
+        <td class="num" data-col="5"></td>
+        <td class="num" data-col="4"></td>
+        <td class="num" data-col="3"></td>
+        <td class="num" data-col="2"></td>
+        <td class="num" data-col="1"></td>
+        <td class="num spread-n" data-col="n"></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+<form id="export-all-form" method="post" action="{{ kpi }}/export">
+  <input type="hidden" name="scope" value="all">
+  <input type="hidden" name="month" value="{{ month }}">
+</form>
+<form id="export-form" method="post" action="{{ kpi }}/export">
+  <input type="hidden" name="month" value="{{ month }}">
+  <input type="hidden" name="codes" value="">
+</form>
+<div class="card tbl"><table class="grid" id="people">
+  <thead><tr>
+    <th data-sort="name" data-type="text">Name</th>
+    <th data-sort="roleord" data-type="num">Role</th>
+    <th data-sort="teamnum" data-type="num">Team</th>
+    <th data-sort="score" data-type="num" class="num">Score</th>
+    <th data-sort="bandord" data-type="num">Band</th>
+    <th data-sort="trend" data-type="num">Last 6 months</th>
+    <th>Needs attention</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+    {% set sc = r.trend|selectattr('0')|map(attribute='0')|list %}
+    {% set rat = r.ratings or {} %}
+    <tr data-code="{{ r.code }}" data-role="{{ r.role }}" data-card="{{ r.card }}" data-team="{{ r.team }}"
+        data-tl="{{ r.tl_name or '' }}" data-mgr="{{ r.mgr_name or '' }}" data-both="{{ r.both }}"
+        data-status="{{ r.status }}" data-band="{{ r.band or 'No band' }}" data-name="{{ r.name|lower }}"
+        data-roleord="{{ roles.index(r.role) }}"
+        data-teamnum="{{ r.team|replace('Team ', '') if r.team|replace('Team ', '')|int(-1) >= 0 else 999 }}"
+        data-statusord="{{ status_order.index(r.status) if r.status in status_order else 9 }}"
+        data-score="{{ r.score if r.score is not none else '' }}" data-bandord="{{ band_order.index(r.band) if r.band in band_order else '' }}"
+        data-trend="{{ (sc|sum / sc|length) if sc else '' }}"
+        data-r-iq="{{ rat.get('iq') if rat.get('iq') is not none else '' }}"
+        data-r-tciq="{{ rat.get('tciq') if rat.get('tciq') is not none else '' }}"
+        data-r-cq="{{ rat.get('cq') if rat.get('cq') is not none else '' }}"
+        data-r-prod="{{ rat.get('prod') if rat.get('prod') is not none else '' }}"
+        data-r-otd="{{ rat.get('otd') if rat.get('otd') is not none else '' }}"
+        data-r-pic="{{ rat.get('pic') if rat.get('pic') is not none else '' }}"
+        data-r-sla="{{ rat.get('sla') if rat.get('sla') is not none else '' }}"
+        data-r-tfm="{{ rat.get('tfm') if rat.get('tfm') is not none else '' }}"
+        data-r-fth="{{ rat.get('fth') if rat.get('fth') is not none else '' }}"
+        data-r-jkq="{{ rat.get('jkq') if rat.get('jkq') is not none else '' }}"
+        {% for k in r.nodata %}data-nd-{{ k }}="1" {% endfor %}
+        data-href="{{ kpi }}/person/{{ r.code|urlencode }}?month={{ month }}">
+      <td data-label="Name"><a class="pname" href="{{ kpi }}/person/{{ r.code|urlencode }}?month={{ month }}">{{ r.name }}</a>
+        <span class="st st-{{ r.status|replace(' ', '-')|lower }}">{{ r.status }}</span>
+        <span class="vh">{{ r.tl_name or '' }} {{ r.mgr_name or '' }} {{ 'Ad hoc' if r.card == 'adhoc' else 'FT' }}</span></td>
+      <td data-label="Role">{{ ROLE_LABEL[r.role] }}</td>
+      <td data-label="Team">{{ r.team }}</td>
+      <td data-label="Score" class="num">{{ '%.2f'|format(r.score) if r.score is not none else '--' }}</td>
+      <td data-label="Band">{% if r.band %}<span class="band {{ band_cls(r.band) }}">{{ r.band }}</span>{% else %}<span class="muted small">No band</span>{% endif %}</td>
+      <td data-label="Last 6 months">
+        <svg class="spark" viewBox="0 0 100 26" width="100" height="26" role="img" aria-label="Score trend over the last 6 months">
+          <line x1="0" y1="14" x2="100" y2="14" class="mid"/>
+          {% set ns = namespace(prev=none) %}
+          {% for t in r.trend %}{% set x = 5 + loop.index0 * 18 %}
+            {% if t and t[0] is not none %}{% set y = 24 - (t[0] - 1) / 4 * 22 %}
+              {% if ns.prev %}<line x1="{{ ns.prev[0] }}" y1="{{ ns.prev[1] }}" x2="{{ x }}" y2="{{ y }}" class="ln"/>{% endif %}
+              <circle cx="{{ x }}" cy="{{ y }}" r="2.6" class="{{ 'off' if t[1] == 'Official' else 'prov' }}"/>
+              {% set ns.prev = (x, y) %}
+            {% endif %}
+          {% endfor %}
+        </svg>
+      </td>
+      <td data-label="Needs attention" class="hint {{ 'ok' if r.hint.startswith('Nothing') else '' }}">{{ r.hint }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+<p id="empty" class="muted" hidden>Nobody matches the search and filters. Clear a filter to see more people.</p>
+{% endblock %}

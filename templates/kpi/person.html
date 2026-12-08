@@ -1,0 +1,175 @@
+{% extends "kpi/base.html" %}
+{% block title %}{{ p.name }}{% endblock %}
+{% macro rating_chip(r) %}<span class="r r{{ r|round|int }}">{{ (r|int) if r == (r|int) else ('%.1f'|format(r)) }}</span>{% endmacro %}
+{% block ktitle %}{{ p.name }}{% endblock %}
+{% block ksub %}One-to-one sheet for {{ mlong(month) }}{% endblock %}
+{% block kactions %}<div class="noprint actions">
+  <a class="btn btn-secondary" href="{{ kpi }}?month={{ month }}">&larr; My people</a>
+  <details class="menu printmenu">
+    <summary class="btn btn-secondary">Print</summary>
+    <div class="menu-pop">
+      <label class="chk-line"><input type="checkbox" id="print-ev"> Include the job-level evidence</label>
+      <button type="button" class="btn btn-primary" id="print-btn">Print this page</button>
+    </div>
+  </details>
+  <a class="btn btn-primary" href="{{ kpi }}/export/person/{{ p.code|urlencode }}?month={{ month }}">Download Excel</a>
+</div>{% endblock %}
+{% block kcontent %}
+<p class="confid">For one-to-one conversations. Do not share with the team.</p>
+
+<section class="card sheet-top">
+  <div class="st-info">
+    <h1 class="print-only">{{ p.name }}</h1>
+    <dl class="facts">
+      <div><dt>Role</dt><dd>{{ cur.desig or ROLE_LABEL[cur.role] }}{% if cur.desig and cur.desig != ROLE_LABEL[cur.role] %} (scored as {{ ROLE_LABEL[cur.role] }}){% endif %}</dd></div>
+      <div><dt>Team</dt><dd>{{ cur.team }}{% if cur.team_size %} (team of {{ cur.team_size }}){% endif %}</dd></div>
+      <div><dt>Reports to</dt><dd>{{ boss or '--' }}</dd></div>
+      <div><dt>Work type</dt><dd>{{ 'Ad hoc jobs' if cur.card == 'adhoc' else 'Dedicated (FT) clients' }}</dd></div>
+      <div><dt>Month</dt><dd>{{ mlong(month) }}</dd></div>
+      {% if p.join_date %}<div><dt>Joined</dt><dd>{{ p.join_date }}</dd></div>{% endif %}
+    </dl>
+    <p class="status-line"><span class="st st-{{ cur.status|replace(' ', '-')|lower }}">{{ cur.status }}</span>
+      {{ explain.STATUS_NOTE[cur.status] }} Data covers {{ '%.0f'|format(cur.live * 100) }}% of the scorecard{% if cur.live_once > cur.live %} ({{ '%.0f'|format(cur.live_once * 100) }}% once FT client ratings arrive){% endif %}.</p>
+  </div>
+  <div class="headscore">
+    {% if cur.score is not none %}
+      <div class="big">{{ '%.2f'|format(cur.score) }}</div>
+      <div class="muted small">out of 5</div>
+      {% if cur.band %}<span class="band {{ band_cls(cur.band) }}">{{ cur.band }}</span>{% else %}<span class="st">No band yet</span>{% endif %}
+    {% else %}<div class="big">--</div><div class="muted small">{{ cur.status }}</div>{% endif %}
+  </div>
+</section>
+
+{% if notes %}<ul class="notes">{% for n in notes %}<li>{{ n }}</li>{% endfor %}</ul>{% endif %}
+
+<details class="help noprint">
+  <summary>How to read this page</summary>
+  <ul>
+    <li><b>Score</b> is a number from 1 to 5 for the month. Higher is better. It is the weighted average of the ratings below.</li>
+    <li><b>Band</b> is the label for the score: Exceptional, Exceeds, Meets, Needs Improvement or Unsatisfactory.</li>
+    <li><b>Official</b> means at least half of the scorecard has data, so the score and band are reliable. <b>Provisional</b> means less than half has data: it is a guide only and has no band.</li>
+    <li>Each area gets a <b>rating</b> from 1 to 5 (5 Outstanding, 4 Strong, 3 On target, 2 Below target, 1 Well below target). <b>Weight</b> is how much that area counts towards the score.</li>
+    <li>"Show how this was worked out" opens the calculation and the jobs behind the number.</li>
+  </ul>
+</details>
+
+<div class="two">
+  <section class="card well">
+    <h2>What is going well</h2>
+    {% for x in well %}
+      <div class="pt">
+        <div class="pt-head"><b>{{ explain.LABEL[x.param] }}</b> {{ rating_chip(x.rating) }} <span class="muted">{{ explain.RATING_WORD[x.rating|round|int] }}</span></div>
+        <div class="pt-val">{{ fmt_value(x.param, x.value, x.band_text) }}</div>
+        <p class="pt-talk"><b>To talk about:</b> {{ explain.PROMPT[x.param][0] }}</p>
+      </div>
+    {% else %}<p class="muted empty-note">No area is rated 3 (on target) or better this month. Start with the areas under Where to focus.</p>{% endfor %}
+  </section>
+  <section class="card focus">
+    <h2>Where to focus</h2>
+    {% for x in focus %}
+      <div class="pt">
+        <div class="pt-head"><b>{{ explain.LABEL[x.param] }}</b> {{ rating_chip(x.rating) }} <span class="muted">{{ explain.RATING_WORD[x.rating|round|int] }}</span></div>
+        <div class="pt-val">{{ fmt_value(x.param, x.value, x.band_text) }}</div>
+        <p class="pt-talk"><b>To talk about:</b> {{ explain.PROMPT[x.param][1] }}</p>
+      </div>
+    {% else %}<p class="muted">No area is rated below 4 this month, or there is not enough data. Nothing stands out to work on.</p>{% endfor %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>Score over the last 6 months</h2>
+  <svg class="trend" viewBox="0 0 1100 190" role="img" aria-label="Monthly score trend, scores from 1 to 5">
+    {% for lvl, name in [(4.5, 'Exceptional'), (3.5, 'Exceeds'), (2.5, 'Meets'), (1.5, 'Needs Improvement')] %}
+      {% set y = 165 - (lvl - 1) / 4 * 140 %}
+      <line x1="60" x2="960" y1="{{ y }}" y2="{{ y }}" class="grid-l"/>
+      <text x="56" y="{{ y + 4 }}" class="axis" text-anchor="end">{{ lvl }}</text>
+      <text x="970" y="{{ y + 4 }}" class="bandname">{{ name }}</text>
+    {% endfor %}
+    {% set ns = namespace(prev=none) %}
+    {% for t in pts %}{% set x = 110 + loop.index0 * 165 %}
+      <a href="?month={{ t.month }}">
+        <text x="{{ x }}" y="185" class="axis {{ 'sel' if t.month == month else '' }}" text-anchor="middle">{{ mshort(t.month) }}</text>
+        {% if t.score is not none %}{% set y = 165 - (t.score - 1) / 4 * 140 %}
+          {% if ns.prev %}<line x1="{{ ns.prev[0] }}" y1="{{ ns.prev[1] }}" x2="{{ x }}" y2="{{ y }}" class="ln"/>{% endif %}
+          <circle cx="{{ x }}" cy="{{ y }}" r="{{ 7 if t.month == month else 5 }}" class="{{ 'off' if t.status == 'Official' else 'prov' }}"/>
+          <text x="{{ x }}" y="{{ y - 12 }}" class="val" text-anchor="middle">{{ '%.2f'|format(t.score) }}</text>
+          {% set ns.prev = (x, y) %}
+        {% else %}<text x="{{ x }}" y="160" class="axis" text-anchor="middle">--</text>{% endif %}
+      </a>
+    {% endfor %}
+  </svg>
+  <p class="muted small">Filled dots are official scores; hollow dots are provisional (under half the scorecard has data).<span class="noprint"> Click a month to see its detail.</span></p>
+  <div class="tabs noprint">{% for x in months %}<a class="{{ 'on' if x.month == month else '' }}" href="?month={{ x.month }}">{{ mshort(x.month) }}</a>{% endfor %}</div>
+</section>
+
+<section class="card">
+  <h2>{{ mlong(month) }} scorecard</h2>
+  <table class="grid score">
+    <thead><tr><th>#</th><th>Parameter</th><th class="num">Weight</th><th>Actual</th><th>Rating</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for x in params %}
+      <tr class="{{ 'nodata' if x.rating is none else '' }}">
+        <td>{{ explain.NUMBER[x.param] }}</td>
+        <td class="pname"><a href="#p-{{ x.param }}">{{ explain.LABEL[x.param] }}</a></td>
+        <td class="num">{{ '%.0f'|format(x.weight * 100) }}%</td>
+        <td>{% if x.rating is not none %}{{ fmt_value(x.param, x.value, x.band_text) }}{% else %}<span class="muted">--</span>{% endif %}</td>
+        <td>{% if x.rating is not none %}{{ rating_chip(x.rating) }} <span class="muted small">{{ explain.RATING_WORD[x.rating|round|int] }}</span>{% endif %}</td>
+        <td class="pstat">{% if x.rating is not none %}{{ 'Counts ' ~ ('%.2f'|format(x.contribution)) ~ ' towards the score' }}{% else %}No data: {{ x.why }}{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><td></td><td>Score for the month</td><td class="num">{{ '%.0f'|format(cur.live * 100) }}%</td>
+      <td colspan="2"><span class="tf-score">{{ '%.2f'|format(cur.score) if cur.score is not none else '--' }}</span><span class="muted small"> out of 5</span>
+        {% if cur.band %}<span class="band {{ band_cls(cur.band) }}">{{ cur.band }}</span>{% endif %}</td>
+      <td class="pstat">The ratings x weights, added up. Areas without data share their weight with the others.</td></tr></tfoot>
+  </table>
+</section>
+
+<h2 class="section">How each number was worked out</h2>
+<div class="how-rows">
+{% for x in params %}{% set t = explain.TEXT[x.param] %}
+<details class="card how" id="p-{{ x.param }}">
+  <summary><span class="how-name">{{ explain.NUMBER[x.param] }} {{ explain.LABEL[x.param] }}</span>
+    {% if x.rating is not none %}<span class="how-val">{{ fmt_value(x.param, x.value, x.band_text) }}</span>{{ rating_chip(x.rating) }}{% else %}<span class="how-val muted">No data</span>{% endif %}
+    <span class="how-open">Show how this was worked out</span></summary>
+  {% if x.rating is not none and x.rec and 'feedback' not in (x.band_text or '') %}
+  <table class="bands">
+    <thead><tr><th>Rating</th><th>5</th><th>4</th><th>3</th><th>2</th><th>1</th></tr></thead>
+    <tbody><tr><th>Rating bands</th>
+      {% set b = x.rec %}
+      {% if b[0] == 'higher' %}
+        {% for i in range(1, 5) %}<td>{{ '%g'|format(b[i] * 100) }}%+</td>{% endfor %}<td>below</td>
+      {% else %}
+        <td>{{ b[1] }}</td>{% for i in range(2, 5) %}<td>up to {{ b[i] }}</td>{% endfor %}<td>over {{ b[4] }}</td>
+      {% endif %}</tr></tbody>
+  </table>
+  {% endif %}
+    <h4>What it measures</h4><p>{{ t.measures }}</p>
+    <h4>How it is calculated</h4><p>{{ t.how }}</p>
+    <h4>Good to know</h4><p>{{ t.know }}</p>
+    <div class="you">
+      <h4>For {{ p.name.split(' ')[0] }} in {{ mlong(month) }}</h4>
+      {% if x.rating is not none %}
+        <p>{{ x.detail }}.</p>
+        {% if x.extra %}<p class="muted">Also: {{ x.extra }}.</p>{% endif %}
+        <p>That falls in the band <b>{{ x.band_text }}</b>, so the rating is <b>{{ x.rating }}</b>{% if x.cap_note %} before the cap{% endif %}.</p>
+        {% if x.cap_note %}<p class="warn">{{ x.cap_note }}.</p>{% endif %}
+        <p>Weight {{ '%.0f'|format(x.weight * 100) }}%, shared up to {{ '%.0f'|format(x.weight / cur.live * 100) }}% because some areas have no data: {{ x.rating }} x {{ '%.2f'|format(x.weight / cur.live) }} = <b>{{ '%.2f'|format(x.contribution) }}</b>.</p>
+      {% else %}
+        <p>{{ x.why }}.</p>
+      {% endif %}
+    </div>
+    {% if x.evidence and x.evidence.rows %}
+      <h4>The {{ x.evidence.rows|length }} item{{ '' if x.evidence.rows|length == 1 else 's' }} behind this number</h4>
+      <div class="scroll">
+        <table class="grid ev">
+          <thead><tr>{% for c in x.evidence.cols %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+          <tbody>{% for r in x.evidence.rows %}<tr class="{{ 'flag' if r[-1] in ('Error', 'Late') else '' }}">{% for c in r %}<td>{{ c }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    {% endif %}
+</details>
+{% endfor %}
+</div>
+<p class="muted small">{{ explain.BAND_NOTE }}</p>
+{% endblock %}

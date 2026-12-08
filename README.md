@@ -1,12 +1,15 @@
 # LedgerBrain Tools
 
-One standalone FastAPI app that holds two tools extracted from LedgerBrain:
+One standalone FastAPI app that holds the tools extracted from LedgerBrain, plus the KPI tool:
 
 - **Daily Reco** (the old "Reports / MIS Automation" module): scrape the Ascendum and
   AdvanceTrack portals, run the pure-Python reconciliation, store the 4 workbooks, send the
   report emails. Manager and above.
 - **Admin dev tools**: SQL Panel, Code Base, Dev Status (Git / GitNexus / latest code review),
   Meeting Slides. Admin only.
+
+- **KPI tool** (added 08/12/2026): per-person monthly KPI scorecards, read-only on its own `kpi.db`. KPI holders and admins.
+  See "KPI tool" below. Source of truth is the separate KPI repo.
 
 One app, one service, one auth module, one DB, one base template. Payroll to Excel is NOT here
 (it stays in LedgerBrain).
@@ -24,10 +27,12 @@ lb_tools/
   dates.py           fmt_date (DD/MM/YYYY)
   daily_reco/        runner, queries, excel_view, routers, mis/ (scraper/, reco_py/, run_*.py)
   admin/             router.py, sql_panel.py
-templates/           base.html, error.html, daily_reco/, admin/
-static/              css, fonts.css + vendor/fonts (local Inter), presentations/
+  kpi/               KPI tool (copied from the KPI repo by its deploy\sync_to_lbtools.ps1; do not edit here)
+templates/           base.html, error.html, daily_reco/, admin/, kpi/
+static/              css, fonts.css + vendor/fonts (local Inter), presentations/, kpi/
 migrate_from_ledgerbrain.py   one-off data copy out of LedgerBrain's DB
 tests/verify_app.py           role matrix / SQL panel / static checks (TestClient)
+tests/verify_kpi.py           KPI tool inside this app (copied from the KPI repo)
 ```
 
 ## URLs and the prefix
@@ -51,6 +56,7 @@ slash). The app therefore sees `/daily-reco/...` and `/admin/...`; the browser s
 | Code Base | `/tools/admin/codebase` |
 | Dev Status | `/tools/admin/dev-status` |
 | Meeting Slides | `/tools/admin/presentations` |
+| KPI tool | `/tools/kpi`, `/tools/kpi/person/{code}`, `/tools/kpi/spread`, `/tools/kpi/rules`, exports under `/tools/kpi/export...` |
 
 ## Auth (no login page)
 
@@ -150,7 +156,7 @@ Add inside the existing HTTPS `server { ... }` block of `C:\nginx\conf\nginx.con
 on both `location /tools/` and `proxy_pass .../;` make nginx strip the `/tools` prefix.
 
 ```nginx
-        # LedgerBrain Tools (Daily Reco + admin dev tools) -- prefix is stripped
+        # LedgerBrain Tools (Daily Reco + admin dev tools + KPI) -- prefix is stripped
         location /tools/ {
             proxy_pass         http://127.0.0.1:8001/;
             proxy_http_version 1.1;
@@ -173,6 +179,24 @@ Then `C:\nginx\nginx.exe -t` and reload nginx. LedgerBrain must keep the `access
 
 RDP to the host, `cd C:\lbtools`, `git pull`, `.venv\Scripts\pip install -r requirements.txt` if
 `requirements.txt` changed, then restart the `lbtools` service.
+
+## KPI tool
+
+URL `/tools/kpi` (nginx strips `/tools`, so the app sees `/kpi`; all links use `{{ base }}` plus `{{ kpi }}` = `<prefix>/kpi`).
+Code lives in `lb_tools/kpi/`, `templates/kpi/`, `static/kpi/`; its CSS is scoped under `.kpi-app`. Edit it in the KPI repo
+and copy it here with that repo's `deploy\sync_to_lbtools.ps1`. No nginx change and no extra service: it rides on the
+existing `lbtools` service (still `--workers 1`).
+
+- **Auth**: the same LedgerBrain cookie check as every other page (`lb_tools.auth.get_current_user`), then the KPI access
+  layer: admins (LedgerBrain role in `KPI_ADMIN_ROLES`, default `admin`) see everyone; anyone else must map to a KPI person
+  (`kpi_access.csv`, else first + last name) whose employee code is in `kpi_access_holders.txt`, and sees only themselves
+  and their reporting downline. Others get a 403 page. The "KPI" link in the top bar shows only to admins and holders.
+- **Data**: read-only SQLite `kpi.db`, opened `mode=ro` per request, built by the KPI repo and published with its
+  `deploy\publish_kpi_data.ps1` (atomic swap, no restart). It holds staff data: never commit it.
+- **Env** (on the service, all optional): `KPI_DATA_DIR` (default `C:\lbtools\kpi_data`; holds `kpi.db`,
+  `kpi_access_holders.txt`, `kpi_access.csv`), `KPI_DB` (default `<KPI_DATA_DIR>\kpi.db`), `KPI_ADMIN_ROLES`, `KPI_ALLOWED_ROLES`.
+- **Requirements**: nothing new (`openpyxl`, `python-jose`, `fastapi`, `Jinja2` are already pinned).
+- **Tests**: `python tests/verify_kpi.py` (needs a `kpi.db`; env `KPI_TEST_DB`, skips if none). It prints counts only.
 
 ## SQL Panel notes
 

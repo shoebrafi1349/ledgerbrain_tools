@@ -1,9 +1,10 @@
 """
 lb_tools/main.py
 
-LedgerBrain Tools -- one FastAPI app holding two tools extracted from
+LedgerBrain Tools -- one FastAPI app holding the tools extracted from
 LedgerBrain: Daily Reco (the Reports / MIS Automation module) and the admin dev
-tools (SQL panel, Code Base, Dev status, Meeting slides).
+tools (SQL panel, Code Base, Dev status, Meeting slides), plus the KPI tool
+(lb_tools/kpi/, /tools/kpi; its source of truth is the separate KPI repo).
 
 Served behind nginx under a path prefix (env LB_TOOLS_ROOT_PATH, default
 /tools). nginx STRIPS the prefix (proxy_pass has a trailing slash) so the
@@ -241,6 +242,9 @@ templates.env.filters["fmt_date"] = fmt_date
 templates.env.globals["base"] = ROOT_PATH   # URL prefix for every link/fetch in templates
 app.state.templates = templates
 
+from lb_tools.kpi.router import register_templates as _register_kpi_templates  # noqa: E402
+_register_kpi_templates(templates)   # KPI helpers, {{ kpi }} prefix and kpi_nav_visible() for the nav
+
 
 # -- Error handling ------------------------------------------------------------
 
@@ -294,6 +298,9 @@ async def index(user: User = Depends(get_current_user)):
     """Send each user to the tool they can use."""
     if user.role == "admin" or user.role in ELEVATED_ROLES:
         return RedirectResponse(f"{ROOT_PATH}/daily-reco", status_code=302)
+    from lb_tools.kpi.access import nav_visible as _kpi_ok
+    if _kpi_ok(user):   # a KPI holder with no other tool
+        return RedirectResponse(f"{ROOT_PATH}/kpi", status_code=302)
     raise HTTPException(status_code=403, detail="Access restricted")
 
 
@@ -308,6 +315,9 @@ from lb_tools.admin.router import router as admin_router            # noqa: E402
 
 app.include_router(daily_reco_router)
 app.include_router(admin_router)
+
+from lb_tools.kpi.router import router as kpi_router                # noqa: E402
+app.include_router(kpi_router)
 
 # Outermost wrapper so lb_tools.main:app (what uvicorn imports) strips the prefix
 # first. The FastAPI instance stays reachable as app.app for tests/tools.
