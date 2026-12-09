@@ -61,7 +61,7 @@
 {% block content %}
 <div class="dr-wrapper">
 
-{% set any_available = display_tabs.delivered.available or display_tabs.stats.available or display_tabs.missed.available or display_tabs.incoming.available %}
+{% set any_available = display_tabs.delivered.available or display_tabs.stats.available or display_tabs.missed.available or display_tabs.incoming.available or display_tabs.returned.available %}
 <div class="reports-hero">
   <div>
     <div class="reports-hero-eyebrow">Daily Reco</div>
@@ -234,6 +234,7 @@
 
       {% for kind, label in [('delivered', 'Delivered'), ('stats', 'Status'), ('missed', 'Missed Delivery'), ('incoming', 'Incoming')] %}
       <div class="rcp-tab-panel reports-recipient-group {% if loop.first %}active{% endif %}" data-kind="{{ kind }}">
+        {% if kind == 'stats' %}<p class="reports-hint">Also used for the Returned by Customer email.</p>{% endif %}
         <form class="reports-exception-form reports-recipient-form" data-kind="{{ kind }}">
           <select class="reports-exception-input reports-recipient-role">
             <option value="to">To</option>
@@ -279,7 +280,7 @@
 <p class="reports-kpi-heading">{{ range_label }} <span class="reports-hint">(vs previous equal period)</span></p>
 <div class="kpi-strip">
   {% for k in range_kpis %}
-    {% set color = {"Delivered": "blue", "Status": "amber", "Missed": "red", "Incoming": "green"}.get(k.label, "blue") %}
+    {% set color = {"Delivered": "blue", "Status": "amber", "Missed": "red", "Incoming": "green", "Returned": "purple"}.get(k.label, "blue") %}
     {% set sub = "Previous period: " ~ k.prev ~ " " ~ delta_span(k.delta_txt, k.delta_cls) %}
     {{ kpi_card(k.label, k.cur, color, sub) }}
   {% endfor %}
@@ -288,7 +289,7 @@
 <p class="reports-kpi-heading">Today vs Yesterday</p>
 <div class="kpi-strip">
   {% for k in day_kpis %}
-    {% set color = {"Delivered": "blue", "Status": "amber", "Missed": "red", "Incoming": "green"}.get(k.label, "blue") %}
+    {% set color = {"Delivered": "blue", "Status": "amber", "Missed": "red", "Incoming": "green", "Returned": "purple"}.get(k.label, "blue") %}
     {% set sub = "Yesterday: " ~ k.prev ~ " " ~ delta_span(k.delta_txt, k.delta_cls) %}
     {{ kpi_card(k.label, k.cur, color, sub) }}
   {% endfor %}
@@ -298,7 +299,7 @@
 <p class="reports-kpi-heading">This month &middot; {{ current_month }}</p>
 <div class="kpi-strip">
   {% for k in kpis %}
-    {% set color = {"Delivered exceptions": "blue", "Status mismatches": "amber", "Missed deliveries": "red", "Incoming pending": "green"}.get(k.label, "blue") %}
+    {% set color = {"Delivered exceptions": "blue", "Status mismatches": "amber", "Missed deliveries": "red", "Incoming pending": "green", "Returned over 2 days": "purple"}.get(k.label, "blue") %}
     {% if k.sub_kind == "majority" %}
       {% set sub = "Majority: <strong>" ~ k.majority_team ~ "</strong>" %}
     {% else %}
@@ -323,6 +324,9 @@
       </button>
       <button class="exc-tab" data-tab="incoming">Incoming
           {% if display_tabs.incoming.available %}<span class="exc-tab-badge {% if display_tabs.incoming.row_count == 0 %}zero{% endif %}">{{ display_tabs.incoming.row_count }}</span>{% endif %}
+      </button>
+      <button class="exc-tab" data-tab="returned">Returned by Customer
+          {% if display_tabs.returned.available %}<span class="exc-tab-badge {% if display_tabs.returned.row_count == 0 %}zero{% endif %}">{{ display_tabs.returned.row_count }}</span>{% endif %}
       </button>
   </div>
 
@@ -383,6 +387,7 @@
     <span class="reports-legend-item"><i style="background:#f59e0b"></i>Status</span>
     <span class="reports-legend-item"><i style="background:#ef4444"></i>Missed Delivery</span>
     <span class="reports-legend-item"><i style="background:#22c55e"></i>Incoming</span>
+    <span class="reports-legend-item"><i style="background:#a855f7"></i>Returned</span>
   </div>
 
 </div>
@@ -443,6 +448,11 @@
   <div class="panel">{{ report_table(display_tabs.incoming, show_trigger, 'incoming', range_mode, from_date, to_date) }}</div>
 </div>
 
+{# Returned by Customer tab #}
+<div class="exc-tab-panel" id="tab-returned">
+  <div class="panel">{{ report_table(display_tabs.returned, show_trigger, 'returned', range_mode, from_date, to_date) }}</div>
+</div>
+
 </div>{# /dr-wrapper #}
 {% endblock %}
 
@@ -456,14 +466,14 @@
   if (!btn || btn.disabled) return;
   var files = [
     {% if range_mode %}
-      {% for kind in ['delivered', 'stats', 'missed', 'incoming'] %}
+      {% for kind in ['delivered', 'stats', 'missed', 'incoming', 'returned'] %}
         {% if display_tabs[kind].available %}
         { url: '{{ base }}/daily-reco/export-range?kind={{ kind }}&from_date={{ from_date }}&to_date={{ to_date }}',
           filename: {{ (display_tabs[kind].label ~ ' ' ~ from_date ~ '_to_' ~ to_date ~ '.xlsx') | tojson }} },
         {% endif %}
       {% endfor %}
     {% else %}
-      {% for kind in ['delivered', 'stats', 'missed', 'incoming'] %}
+      {% for kind in ['delivered', 'stats', 'missed', 'incoming', 'returned'] %}
         {% if tabs[kind].available %}{ id: {{ tabs[kind].file_id }}, filename: {{ tabs[kind].filename | tojson }} },{% endif %}
       {% endfor %}
     {% endif %}
@@ -646,12 +656,13 @@ function reportsPollProgress(runId, els) {
 
 <script>
 (function () {
-  // \u2500\u2500 Multi-line trend chart (delivered/status/missed/incoming per day) \u2500\u2500
+  // \u2500\u2500 Multi-line trend chart (delivered/status/missed/incoming/returned per day) \u2500\u2500
   var SERIES_DEFS = [
     { key: 'delivered', label: 'Delivered',       color: '#6366f1' },
     { key: 'stats',     label: 'Status',          color: '#f59e0b' },
     { key: 'missed',    label: 'Missed Delivery', color: '#ef4444' },
     { key: 'incoming',  label: 'Incoming',        color: '#22c55e' },
+    { key: 'returned',  label: 'Returned',        color: '#a855f7' },
   ];
 
   function getPath(points) {

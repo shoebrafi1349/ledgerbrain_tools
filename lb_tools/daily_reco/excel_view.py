@@ -34,6 +34,7 @@ _NAN_STRINGS = {"nan", "nat", "none", "null", ""}
 _PRIMARY_SHEET = {
     "delivered": 0,
     "incoming":  0,
+    "returned":  0,
     "missed":    "Missed",
     "stats":     "Reconcilation",
 }
@@ -206,6 +207,7 @@ def todays_files(db) -> dict:
         "stats":     latest.get("stats"),
         "missed":    latest.get("missed"),
         "incoming":  latest.get("incoming"),
+        "returned":  latest.get("returned"),
     }
 
 

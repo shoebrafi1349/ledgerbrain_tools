@@ -111,7 +111,7 @@ def _kill_job(hJob) -> None:
 _MIS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mis")
 
 # Valid pure-Python reconciliation steps (order matters for the CLI).
-VALID_STEPS = ["delivered", "stats", "missed", "incoming"]
+VALID_STEPS = ["delivered", "stats", "missed", "incoming", "returned"]
 VALID_RUN_TYPES = ("reco", "scraper", "both")
 
 _STAGE_LABELS = {
@@ -119,6 +119,7 @@ _STAGE_LABELS = {
     "stats":     "Generating Status report",
     "missed":    "Generating Missed Delivery report",
     "incoming":  "Generating Incoming report",
+    "returned":  "Generating Returned by Customer report",
 }
 
 # Human-readable labels for each --scrape-only task, keyed by Task.name (the
@@ -134,6 +135,7 @@ _SCRAPE_STAGE_LABELS = {
     "advancetrack_my_jobs":     "Gathering AdvanceTrack job data",
     "advancetrack_incoming_jobs": "Gathering incoming job data",
     "advancetrack_partner_jobs": "Gathering partner job data",
+    "advancetrack_returned_jobs": "Gathering returned by customer job data",
     "advancetrack_ratings":     "Gathering job ratings data",
     "close_driver":             "Closing browser session",
 }

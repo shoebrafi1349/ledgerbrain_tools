@@ -88,6 +88,19 @@ class Config:
     def missing_delivery_folder(self, year=None):
         return self.path("Files", "Missed Delivery", year or self.today_year)
 
+    def returned_root(self):
+        return self.path("Files", "App to Portal ReCo", "Returned by Customer")
+
+    def returned_snapshot_folder(self):
+        # One flat folder (not per year/month) so the 2-working-day lookback
+        # works across a month or year boundary.
+        return os.path.join(self.returned_root(), "Snapshots")
+
+    def today_returned_day_folder(self):
+        return os.path.join(
+            self.returned_root(), self.today_year, self.today_month_name, self.today_date
+        )
+
     def yesterday_delivered_day_folder(self):
         return os.path.join(
             self.delivered_folder(),

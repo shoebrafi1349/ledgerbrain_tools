@@ -1,7 +1,8 @@
 """Pure-Python parallel reconciliation entry point.
 
 Reproduces the four .xlsm macro outputs (Delivered ReCo, Status ReCo,
-Missed Delivery, Pending Incoming) with pandas. Emails are drafted via
+Missed Delivery, Pending Incoming) with pandas, plus the Returned by
+Customer report (jobs in that status for more than 2 working days). Emails are drafted via
 Outlook (default, for manual review) or actually sent with --send -- sending
 goes straight over SMTP (reco_py/smtp_send.py), not through Outlook, since
 Outlook COM automation (win32com) proved fragile in production: mail.Send()
@@ -38,10 +39,11 @@ from reco_py.html_table import email_body, html_table
 from reco_py.incoming_reco import build_incoming_reco
 from reco_py.io_utils import to_display_dates
 from reco_py.missed_delivery import build_missed_delivery
+from reco_py.returned_reco import build_returned_reco
 from reco_py.stats_reco import build_status_reco
 from scraper.config import Config
 
-ALL_STEPS = ["delivered", "stats", "missed", "incoming"]
+ALL_STEPS = ["delivered", "stats", "missed", "incoming", "returned"]
 
 
 def parse_args():
@@ -121,6 +123,14 @@ def _incoming_body(rows):
     return email_body("Hello Sir,", [line], sign_off="Regards,")
 
 
+def _returned_body(rows):
+    line = ("Please find the attached file containing the jobs that have stayed in "
+            "Returned by Customer status on the AT portal for more than 2 working days."
+            if rows > 0 else
+            "No jobs have stayed in Returned by Customer status for more than 2 working days.")
+    return email_body("Hello Sir,", [line], sign_off="Regards,")
+
+
 def _send_all(drafts, send, save_drafts=False):
     """Best-effort email loop. A report's email failing must never take down
     the others (or, in a normal run, the run itself -- the reconciliation
@@ -180,12 +190,13 @@ def _emails_only(root, steps):
     """Rebuild each report's email from its stored workbook and send it over
     SMTP. Returns a process exit code: non-zero only when nothing was sent."""
     import pandas as pd
-    from reco_py import delivered_reco, incoming_reco, missed_delivery, stats_reco
+    from reco_py import delivered_reco, incoming_reco, missed_delivery, returned_reco, stats_reco
     from reco_py.recipients import read_recipients
 
     modules = {
         "delivered": delivered_reco, "stats": stats_reco,
         "missed": missed_delivery, "incoming": incoming_reco,
+        "returned": returned_reco,
     }
     drafts = []
     for kind in steps:
@@ -194,7 +205,7 @@ def _emails_only(root, steps):
             print(f"[skip] {kind}: no workbook from today's run, email not sent.")
             continue
         mod = modules[kind]
-        to, cc = read_recipients(kind, mod.TO, mod.CC)
+        to, cc = read_recipients(getattr(mod, "RECIPIENT_KIND", kind), mod.TO, mod.CC)
         attach = path
         if kind == "delivered":
             rows = len(pd.read_excel(path, sheet_name="Delivery Report", engine="openpyxl"))
@@ -212,6 +223,10 @@ def _emails_only(root, steps):
             summary = _int_like(pd.read_excel(path, sheet_name="Summary",
                                               header=1, engine="openpyxl"))
             body = _missed_body(summary)
+        elif kind == "returned":
+            rows = len(pd.read_excel(path, sheet_name=0, engine="openpyxl"))
+            body = _returned_body(rows)
+            attach = path if rows > 0 else None
         else:  # incoming
             rows = len(pd.read_excel(path, sheet_name=0, engine="openpyxl"))
             body = _incoming_body(rows)
@@ -271,6 +286,18 @@ def main():
         # result on the web-triggered path).
         spec["html_body"] = _incoming_body(res["rows"])
         drafts.append(("incoming", spec))
+
+    if "returned" in steps:
+        res = build_returned_reco(config, exception_ids=job_exceptions)
+        if res is None:
+            # No [returned] marker line: runner.py just skips this report.
+            print("[skip] returned: no Returned by Customer snapshot for today "
+                  "(scrape not run today), report not built.")
+        else:
+            print(f"[returned] {res['rows']} rows -> {res['output_path']}")
+            spec = res["draft"]
+            spec["html_body"] = _returned_body(res["rows"])
+            drafts.append(("returned", spec))
 
     if args.send or not args.no_email:
         _send_all(drafts, send=args.send, save_drafts=args.save_drafts)

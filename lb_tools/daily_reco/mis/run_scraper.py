@@ -19,6 +19,7 @@ from scraper.tasks.advancetrack_incoming_jobs import AdvanceTrackIncomingJobsTas
 from scraper.tasks.advancetrack_login import AdvanceTrackLoginTask
 from scraper.tasks.advancetrack_my_jobs import AdvanceTrackMyJobsTask
 from scraper.tasks.advancetrack_partner_jobs import AdvanceTrackPartnerJobsTask
+from scraper.tasks.advancetrack_returned_jobs import AdvanceTrackReturnedJobsTask
 from scraper.tasks.advancetrack_ratings import AdvanceTrackRatingsTask
 from scraper.tasks.advancetrack_waiting_closure_jobs import AdvanceTrackWaitingClosureJobsTask
 from scraper.tasks.ascendum_conversion_jobs import AscendumConversionJobsTask
@@ -46,6 +47,7 @@ def build_task_list():
         AdvanceTrackIncomingJobsTask(),
         AdvanceTrackPartnerJobsTask(),
         AdvanceTrackWaitingClosureJobsTask(),
+        AdvanceTrackReturnedJobsTask(),
         AdvanceTrackRatingsTask(),
         CloseDriverTask(),
         CopyStatsTemplatesTask(),

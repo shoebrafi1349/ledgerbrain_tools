@@ -51,6 +51,7 @@ _TAB_LABELS = {
     "stats":     "Status",
     "missed":    "Missed Delivery",
     "incoming":  "Incoming",
+    "returned":  "Returned by Customer",
 }
 
 
@@ -79,6 +80,7 @@ def _range_stats(db, start, end) -> dict:
         "stats":     int(rows.get("stats", 0) or 0),
         "missed":    int(rows.get("missed", 0) or 0),
         "incoming":  int(rows.get("incoming", 0) or 0),
+        "returned":  int(rows.get("returned", 0) or 0),
     }
 
 
@@ -118,6 +120,7 @@ def _daily_series(db, start, end) -> list:
             "stats":     vals.get("stats", 0),
             "missed":    vals.get("missed", 0),
             "incoming":  vals.get("incoming", 0),
+            "returned":  vals.get("returned", 0),
         })
     return series
 
@@ -138,6 +141,7 @@ def _build_kpis(db) -> tuple:
         ("Status mismatches",    "stats",     True),
         ("Missed deliveries",    "missed",    True),
         ("Incoming pending",     "incoming",  True),
+        ("Returned over 2 days", "returned",  True),
     ]
     kpis = []
     for label, key, higher_is_bad in defs:
@@ -174,6 +178,7 @@ def _build_today_yesterday_kpis(db) -> list:
         ("Status",    "stats",     True),
         ("Missed",    "missed",    True),
         ("Incoming",  "incoming",  True),
+        ("Returned",   "returned",  True),
     ]
     kpis = []
     for label, key, higher_is_bad in defs:
@@ -275,6 +280,7 @@ def _range_kpis(db, start, end) -> list:
         ("Status",    "stats",     True),
         ("Missed",    "missed",    True),
         ("Incoming",  "incoming",  True),
+        ("Returned",   "returned",  True),
     ]
     kpis = []
     for label, key, higher_is_bad in defs:

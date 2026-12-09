@@ -3,8 +3,11 @@
 One standalone FastAPI app that holds the tools extracted from LedgerBrain, plus the KPI tool:
 
 - **Daily Reco** (the old "Reports / MIS Automation" module): scrape the Ascendum and
-  AdvanceTrack portals, run the pure-Python reconciliation, store the 4 workbooks, send the
-  report emails. Manager and above.
+  AdvanceTrack portals, run the pure-Python reconciliation, store the 5 workbooks, send the
+  report emails. Manager and above. The 5th report, Returned by Customer, lists jobs that have
+  been in that status for more than 2 working days. Each run saves a daily snapshot under
+  `Files\App to Portal ReCo\Returned by Customer\Snapshots` (kept for 4 working days) and the
+  report compares today's list with those snapshots. Its email goes to the Status recipients.
 - **Admin dev tools**: SQL Panel, Code Base, Dev Status (Git / GitNexus / latest code review),
   Meeting Slides. Admin only.
 
