@@ -3,8 +3,9 @@
 The portal does not say when a job entered that status, so the scraper
 (scraper/tasks/advancetrack_returned_jobs.py) saves one snapshot of the list
 per day. A job is reported when it is on today's list and also on any kept
-snapshot that is at least MIN_AGE working days old, i.e. it has been on the
-list for more than 2 working days. Snapshots older than
+snapshot that is at least MIN_AGE working days before today. Today counts as
+the last day on the list, so a job first seen Thu and still there on Mon has
+been on the list for 3 working days (Thu, Fri, Mon) and is reported. Snapshots older than
 KEEP_DAYS working days are deleted. Working days are Mon to Fri; public
 holidays are not skipped.
 """
@@ -21,7 +22,7 @@ from .stats_reco import CC, TO
 RECIPIENT_KIND = "stats"
 SUBJECT = "Jobs Returned by Customer for more than 2 working days"
 
-MIN_AGE = 3    # more than 2 working days on the list -> reported
+MIN_AGE = 2    # snapshot at least 2 working days back = 3+ days on the list incl. today
 KEEP_DAYS = 4  # working days of snapshots to keep
 
 _SNAPSHOT_PREFIX = "Returned by Customer "
@@ -106,13 +107,13 @@ def build_returned_reco(config, exception_ids=None, today=None):
     kept = current[mask.values].copy()
     ids = current_ids[mask.values]
     kept["On list since"] = [first_seen[j].strftime("%d-%m-%Y") for j in ids]
-    kept["Working days on list"] = [working_days_between(first_seen[j], today) for j in ids]
+    kept["Working days on list"] = [working_days_between(first_seen[j], today) + 1 for j in ids]
     kept = kept.sort_values(by=["Working days on list", "Job ID" if "Job ID" in kept.columns else "JobID"],
                             ascending=[False, True], kind="stable")
 
     folder = config.today_returned_day_folder()
     os.makedirs(folder, exist_ok=True)
-    out_base = f"Returned by Customer over {MIN_AGE - 1} days {today.strftime('%d-%m-%Y')}.xlsx"
+    out_base = f"Returned by Customer over 2 days {today.strftime('%d-%m-%Y')}.xlsx"
     out_path = python_output_path(folder, out_base)
     with pd.ExcelWriter(out_path, engine="openpyxl") as writer:
         kept.to_excel(writer, index=False)
