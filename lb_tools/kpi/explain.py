@@ -62,12 +62,13 @@ TEXT = {
                     "whether your self-review is genuine; and whether the client is kept informed about leave and holidays.",
         "how": "Reviewed jobs with no compliance flag / reviewed jobs. Flags (set by the reviewer): SOP or client instruction "
                "not followed, self-review not genuine (checklist ticked but not done), client not told about leave or holidays.",
-        "know": "No record exists yet, so everyone gets the full score (5) for now (decision of 07/12/2026).",
+        "know": "From December 2026, people on the Process Compliance list of those not following the process score 0% (rating 1); everyone else scores 100% (rating 5). "
+                "Months before December: no record, so everyone gets the full score (5) (decision of 07/12/2026).",
     },
     "sla": {
-        "measures": "Whether jobs are delivered on the date Ascendum committed to (the scheduled date).",
-        "how": "No record exists yet, so everyone gets the full score (5) for now (decision of 07/12/2026). The scheduled-date comparison is parked and can be switched back on.",
-        "know": "No record exists yet, so everyone gets the full score (5) for now (decision of 07/12/2026). The scheduled-date comparison is parked and can be switched back on.",
+        "measures": "Whether the service standards are met: client email replies within 24 hours (TC, TL), feedback acknowledgement, corrective action and escalation closure (TL, Manager, GM, Director), and leave and holiday notification to clients (TL, Manager).",
+        "how": "From December 2026: the average rating (1 to 5) of the SLA measures that apply to the role and have data. Done in due time = 5. Client email replies: 0 Not Replied = 5, 1 = 4, 2 = 3, 3 = 2, 4 or more = 1. Leave and holiday notification: updated = 5, not shared = 1. Measures with No Data are left out.",
+        "know": "Months before December: no record, so everyone gets the full score (5) (decision of 07/12/2026).",
     },
     "fth": {
         "measures": "Whether dedicated (FT) clients get the hours they contracted for.",
@@ -77,7 +78,8 @@ TEXT = {
     },
     "jkq": {
         "measures": "Job knowledge (monthly quiz) and keeping training up.",
-        "how": "The month's JKQ score % (Ascendum JKQ). Training hours come from the timesheet.",
+        "how": "From December 2026: half JKQ (the month's JKQ score %) and half training (training hours / 4, capped at 100%, from the training attendance file; not on the file = 0 hours). "
+               "A role with no JKQ (Manager, GM) is scored on training alone. Before December: the JKQ score % only.",
         "know": "A person who does not appear in the month's JKQ scores 0%. If the month's results are not published yet, the previous month is used and "
                 "marked 'gap fill'. Under 2 training hours caps the rating at 2 from month 4.",
     },
@@ -85,7 +87,8 @@ TEXT = {
            "know": "Not recorded yet (training and development log)."},
     "tfm": {"measures": "Monthly team feedback meetings held.",
             "how": "Meetings held / meetings due. One meeting is due per month, so a month scores 100% (held) or 0% (not held), "
-                   "from the TL team meeting file (Yes / No per month). Months marked NA (for example leave) are not rated.",
+                   "from the TL team meeting file (Yes / No per month). Months marked NA (for example leave) are not rated. "
+                   "From December 2026: a TL on the team feedback meeting form held the meeting (100%); a TL not on the form scores 0%.",
             "know": "The file only records whether the meeting was held, so a held meeting counts as 100% and a missed one as 0%."},
     "tm": {"measures": "A new joinee reaching each training milestone on time.",
            "how": "Milestones signed off on time / milestones due, from the new joinee's training checklist.",
