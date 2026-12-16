@@ -78,8 +78,9 @@ TEXT = {
     },
     "jkq": {
         "measures": "Job knowledge (monthly quiz) and keeping training up.",
-        "how": "From December 2026: half JKQ (the month's JKQ score %) and half training (training hours / 4, capped at 100%, from the training attendance file; not on the file = 0 hours). "
-               "A role with no JKQ (Manager, GM) is scored on training alone. Before December: the JKQ score % only.",
+        "how": "From December 2026 (JKQ and Training document): half JKQ, half training. JKQ rating: 91 to 100% = 5, 81 to 90% = 4, 71 to 80% = 3, 61 to 70% = 2, 60% and below = 1. "
+               "Training rating from hours in the month (4 hours = 5, 3 = 4, 2 = 3, 1 = 2, 0 = 1; not on the training attendance file = 0 hours). "
+               "The rating is the average of the two. A role with no JKQ (Manager, GM) is rated on training alone. Before December: the JKQ score % only.",
         "know": "A person who does not appear in the month's JKQ scores 0%. If the month's results are not published yet, the previous month is used and "
                 "marked 'gap fill'. Under 2 training hours caps the rating at 2 from month 4.",
     },
